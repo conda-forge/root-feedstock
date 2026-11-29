@@ -3,6 +3,10 @@ About root-feedstock
 
 Feedstock license: [BSD-3-Clause](https://github.com/conda-forge/root-feedstock/blob/main/LICENSE.txt)
 
+
+About root
+----------
+
 Home: https://root.cern/
 
 Package license: LGPL-2.1-only
@@ -17,6 +21,38 @@ Thanks to its dynamic Python bindings, built on the cppjit library and CppInterO
 interoperability in a uniform cross-language execution environment.
 
 Development: https://github.com/root-project/root/
+
+Documentation: https://root.cern/documentation
+
+While the feature set of the ROOT framework is vast and not everything can be supported in the conda distribution,
+this package aims at enabling most of the features of ROOT. Here are a few things to try:
+
+* `root`: you can start up a session and see the splash screen; Control-D to exit.
+* `python` followed by `import ROOT` to access all ROOT functionalities via the Python bindings.
+* `root --notebook` will start a notebook server with a ROOT kernel choice.
+* `rootbrowse` will open a TBrowser session so you can look through files.
+* `root -b -q -l $ROOTSYS/tutorials/analysis/dataframe/df013_InspectAnalysis.C` will run a DataFrame example with an animated plot.
+* `root -b -q -l -n -e "std::cout << TROOT::GetTutorialDir() << std::endl;"` will print the tutorial dir.
+
+See the post [here](https://iscinumpy.gitlab.io/post/root-conda/) for more information about using this Conda package.
+
+The ROOT package will prepare the required compilers. Everything in Conda is symlinked into
+`$CONDA_PREFIX` if you build things by hand; tools like CMake should find it automatically.
+
+There is also a `root_base` package, with minimal dependecies, that libraries should depend on this to avoid
+having a runtime dependency on the `compilers` package. In most cases users should use the `root` package directly,
+since it adds more features (taking care of their dependencies) to facilitate usage of the ROOT Python bindings.
+
+About root-openui5
+------------------
+
+Home: https://openui5.org/
+
+Package license: Apache-2.0
+
+Summary: The parts of the OpenUI5 runtime that ROOT's web-based GUIs use
+
+Development: https://github.com/UI5/openui5
 
 Documentation: https://root.cern/documentation
 
@@ -189,6 +225,7 @@ Current release info
 | Name | Downloads | Version | Platforms |
 | --- | --- | --- | --- |
 | [![Conda Recipe](https://img.shields.io/badge/recipe-root-green.svg)](https://anaconda.org/conda-forge/root) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root.svg)](https://anaconda.org/conda-forge/root) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root.svg)](https://anaconda.org/conda-forge/root) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root.svg)](https://anaconda.org/conda-forge/root) |
+| [![Conda Recipe](https://img.shields.io/badge/recipe-root--openui5-green.svg)](https://anaconda.org/conda-forge/root-openui5) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root-openui5.svg)](https://anaconda.org/conda-forge/root-openui5) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root-openui5.svg)](https://anaconda.org/conda-forge/root-openui5) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root-openui5.svg)](https://anaconda.org/conda-forge/root-openui5) |
 | [![Conda Recipe](https://img.shields.io/badge/recipe-root__base-green.svg)](https://anaconda.org/conda-forge/root_base) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root_base.svg)](https://anaconda.org/conda-forge/root_base) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root_base.svg)](https://anaconda.org/conda-forge/root_base) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root_base.svg)](https://anaconda.org/conda-forge/root_base) |
 | [![Conda Recipe](https://img.shields.io/badge/recipe-root__cxx__standard-green.svg)](https://anaconda.org/conda-forge/root_cxx_standard) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root_cxx_standard.svg)](https://anaconda.org/conda-forge/root_cxx_standard) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root_cxx_standard.svg)](https://anaconda.org/conda-forge/root_cxx_standard) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root_cxx_standard.svg)](https://anaconda.org/conda-forge/root_cxx_standard) |
 
@@ -209,7 +246,7 @@ How to use
 <summary>With conda</summary>
 
 ```
-conda install root root_base root_cxx_standard
+conda install root root-openui5 root_base root_cxx_standard
 ```
 
 </details>
@@ -218,7 +255,7 @@ conda install root root_base root_cxx_standard
 <summary>With mamba</summary>
 
 ```
-mamba install root root_base root_cxx_standard
+mamba install root root-openui5 root_base root_cxx_standard
 ```
 
 </details>
@@ -228,9 +265,9 @@ mamba install root root_base root_cxx_standard
 
 ```
 # for adding to your local project
-pixi add root root_base root_cxx_standard
+pixi add root root-openui5 root_base root_cxx_standard
 # for installing globally
-pixi global install root root_base root_cxx_standard
+pixi global install root root-openui5 root_base root_cxx_standard
 ```
 
 </details>
