@@ -17,26 +17,49 @@ recipe:
   version: ${{ tag_name | replace("-", ".") }}
 
 source:
-  url: https://github.com/root-project/root/archive/refs/tags/v${{ tag_name }}.tar.gz
-  sha256: 4eb3b685b606c8b33b9524af1f46d3291a6ab925162e148adc10833d109924cb
-  target_directory: root-source
-  patches:
-    - patches/0001-disable-cling-sysroot-at-runtime.patch
-    - patches/0002-Set-LLVM_REQUIRES_EH-for-Cling.patch
-    - if: build_platform != target_platform
-      then:
-        - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
-    - if: osx
-      then:
-        - patches/0004-Avoid-linking-TPython-against-libPython.patch
-        - patches/0007-Disable-libcxx-availability-in-rootcling.patch
-        - patches/0008-Disable-libcxx-availability-in-makepch.patch
-    - patches/0009-Try-relative-libstdc-include-directories.patch
-    - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
-    - patches/0011-feat-use-ROOT-s-own-libc.modulemap-on-macOS-instead-.patch
-    - patches/0012-fix-Set-default-visibility-on-dictionary-targets-for.patch
-    - patches/0013-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
-    - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
+  - url: https://github.com/root-project/root/archive/refs/tags/v${{ tag_name }}.tar.gz
+    sha256: 4eb3b685b606c8b33b9524af1f46d3291a6ab925162e148adc10833d109924cb
+    target_directory: root-source
+    patches:
+      - patches/0001-disable-cling-sysroot-at-runtime.patch
+      - patches/0002-Set-LLVM_REQUIRES_EH-for-Cling.patch
+      - if: build_platform != target_platform
+        then:
+          - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
+      - if: osx
+        then:
+          - patches/0004-Avoid-linking-TPython-against-libPython.patch
+          - patches/0007-Disable-libcxx-availability-in-rootcling.patch
+          - patches/0008-Disable-libcxx-availability-in-makepch.patch
+      - patches/0009-Try-relative-libstdc-include-directories.patch
+      - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
+      - patches/0011-feat-use-ROOT-s-own-libc.modulemap-on-macOS-instead-.patch
+      - patches/0012-fix-Set-default-visibility-on-dictionary-targets-for.patch
+      - patches/0013-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
+      - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
+  # Archives of the builtins ROOT would otherwise download during the build;
+  # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
+  # must match root-source/builtins/*/CMakeLists.txt.
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/civetweb-588860e3.tar.gz
+    sha256: 8d5d809f36e94b67257c5d61156a9b9eae7ab34de769dc82330c31841ac21771
+    file_name: civetweb-588860e3.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/jsroot-7.12.0.tar.gz
+    sha256: e5d82888750bda70090ac4bff355734000372c983a3eff11d67efa09f30d4b06
+    file_name: jsroot-7.12.0.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/openui5-runtime-1.152.0.zip
+    sha256: 4882023d4760ed4c20602e36dd183b02a538fc7e8bbfda607b6e25bd1cbbcdb1
+    file_name: openui5-runtime-1.152.0.zip
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/RenderCore-2.3.2.tar.gz
+    sha256: a9f786baa49b923f45d09c589ca2e31d927790196968d7ebd1d4fda86e63c4d8
+    file_name: RenderCore-2.3.2.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/RenderCore-assets-1.0.tar.gz
+    sha256: 18a98fea0673ed55552c356c48c70a5fcaf6f792e334b59568427478ee151260
+    file_name: RenderCore-assets-1.0.tar.gz
+    target_directory: root-downloads
 build:
   number: ${{ build_number }}
   skip:
@@ -69,6 +92,10 @@ outputs:
           - LICENSE
           - README/**
     requirements:
+      # LLVM is linked statically into libCling; libllvm only comes from llvm's run_exports
+      ignore_run_exports:
+        by_name:
+          - libllvm${{ (clang_version | split('.'))[0] }}
       build:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
@@ -135,7 +162,7 @@ outputs:
         # - mysql
         - nlohmann_json
         - openssl
-        - pcre
+        - pcre2
         # - postgresql
         - pythia8
         - sqlite
@@ -286,7 +313,7 @@ about:
     results obtained per unit cost, both of human effort and computing resources. ROOT is performance critical software
     written in C++ and enables rapid prototyping powered by a unique C++ compliant interpreter called Cling. Cling also
     enables performant C++ type introspection which is a building block of automatic interoperability with Python.
-    Thanks to its dynamic Python bindings, leveraging the cppyy technology, ROOT offers efficient, on-demand C++/Python
+    Thanks to its dynamic Python bindings, built on the cppjit library and CppInterOp, ROOT offers efficient, on-demand C++/Python
     interoperability in a uniform cross-language execution environment.
   description: |
     While the feature set of the ROOT framework is vast and not everything can be supported in the conda distribution,

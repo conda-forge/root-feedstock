@@ -1,6 +1,10 @@
 #!/bin/bash
 set -x
 
+# ROOT's install runs "python -O -m py_compile", which otherwise also writes
+# optimised bytecode for the standard library modules it imports into $PREFIX.
+export PYTHONDONTWRITEBYTECODE=1
+
 if [[ "${target_platform}" == "linux-"* ]]; then
   # Conda's binary relocation can result in string changing which can result in errors like
   #   > $ root.exe -l -b -q -x root-feedstock/recipe/test.cpp++
@@ -72,7 +76,6 @@ CMAKE_PLATFORM_FLAGS+=("-DTBB_ROOT_DIR=${PREFIX}")
 
 # Disable all of the builtins
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_cfitsio=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_davix=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_fftw3=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_freetype=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_ftgl=OFF")
@@ -87,13 +90,14 @@ CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_openssl=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_openui5=ON")
 # ROOT 6.42 no longer falls back to the bundled civetweb (required by http) and
 # no longer ships JSROOT (needed by webgui and http without network access), and
-# conda-forge has neither, so download them like openui5.
+# conda-forge has neither. Their archives, and those of openui5 and RenderCore,
+# are recipe sources, so nothing is downloaded during the build.
+CMAKE_PLATFORM_FLAGS+=("-DROOT_DOWNLOAD_DIR=${SRC_DIR}/root-downloads")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_civetweb=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_jsroot=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_pcre=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_tbb=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_unuran=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_vc=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_vdt=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_xrootd=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_xxhash=OFF")
@@ -224,8 +228,6 @@ CMAKE_PLATFORM_FLAGS+=("-Dpyroot=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dtmva-pymva=ON")
 
 # Disable the R bindings, should be made standalong like PyROOT
-CMAKE_PLATFORM_FLAGS+=("-Dr=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dtmva-rmva=OFF")
 
 # TMVA, the GPU part should be made standalone like PyROOT
 CMAKE_PLATFORM_FLAGS+=("-Dtmva=ON")
@@ -260,43 +262,26 @@ CMAKE_PLATFORM_FLAGS+=("-Dxml=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dxrootd=ON")
 
 # On by default but disabled
-CMAKE_PLATFORM_FLAGS+=("-Dgfal=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dpythia6=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dmysql=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Doracle=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dpgsql=OFF")
 
 # Disable other specific features
-CMAKE_PLATFORM_FLAGS+=("-Dalien=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Darrow=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dcefweb=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Ddcache=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dfcgi=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dfortran=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dgsl_shared=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dmacos_native=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dmonalisa=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dmpi=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dodbc=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dpythia6_nolink=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dqt5web=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dunuran=OFF")
 CMAKE_PLATFORM_FLAGS+=("-During=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dvecgeom=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dvmc=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dxproofd=OFF")
 
 # Developer only options
 CMAKE_PLATFORM_FLAGS+=("-Dccache=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dcoverage=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dcxxmodules=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Ddev=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Ddistcc=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Djemalloc=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dlibcxx=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dmemory_termination=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dmemstat=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dtcmalloc=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dtest_distrdf_pyspark=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dwin_broken_tests=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dwinrtdebug=OFF")
@@ -358,6 +343,9 @@ if [ "${ROOT_CONDA_RUN_GTESTS-}" = "1" ]; then
 fi
 
 cmake --build . --target install
+
+# Trim the openui5 runtime to what ROOT's web GUIs use, as ROOT did up to 6.40
+"${PYTHON:-python}" "${RECIPE_DIR}/prune_openui5.py" "${PREFIX}/ui5/distribution"
 
 # Remove thisroot.*
 rm "${PREFIX}"/bin/thisroot.*
