@@ -60,8 +60,8 @@ numpy:
 - '2'
 openssl:
 - '3.5'
-pcre:
-- '8'
+pcre2:
+- '10.47'
 pin_run_as_build:
   python:
     min_pin: x.x
