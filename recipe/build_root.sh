@@ -90,8 +90,8 @@ CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_openssl=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_openui5=ON")
 # ROOT 6.42 no longer falls back to the bundled civetweb (required by http) and
 # no longer ships JSROOT (needed by webgui and http without network access), and
-# conda-forge has neither. Their archives, and those of openui5 and RenderCore,
-# are recipe sources, so nothing is downloaded during the build.
+# conda-forge has neither. Their archives, and those of openui5, RenderCore,
+# and clad, are recipe sources, so nothing is downloaded during the build.
 CMAKE_PLATFORM_FLAGS+=("-DROOT_DOWNLOAD_DIR=${SRC_DIR}/root-downloads")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_civetweb=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_jsroot=ON")

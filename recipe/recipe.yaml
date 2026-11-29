@@ -39,7 +39,8 @@ source:
       - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
-  # must match root-source/builtins/*/CMakeLists.txt.
+  # must match root-source/builtins/*/CMakeLists.txt and, for clad,
+  # root-source/interpreter/cling/tools/plugins/clad/CMakeLists.txt.
   - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/civetweb-588860e3.tar.gz
     sha256: 8d5d809f36e94b67257c5d61156a9b9eae7ab34de769dc82330c31841ac21771
     file_name: civetweb-588860e3.tar.gz
@@ -59,6 +60,10 @@ source:
   - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/RenderCore-assets-1.0.tar.gz
     sha256: 18a98fea0673ed55552c356c48c70a5fcaf6f792e334b59568427478ee151260
     file_name: RenderCore-assets-1.0.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/clad-2.5.tar.gz
+    sha256: f548a0e4ea6985a87fc7b878f38791f34f96ef1dc06a41ff35d7058d75af1417
+    file_name: clad-2.5.tar.gz
     target_directory: root-downloads
 build:
   number: ${{ build_number }}
