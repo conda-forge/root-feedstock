@@ -344,8 +344,6 @@ fi
 
 cmake --build . --target install
 
-# Trim the openui5 runtime to what ROOT's web GUIs use, as ROOT did up to 6.40
-"${PYTHON:-python}" "${RECIPE_DIR}/prune_openui5.py" "${PREFIX}/ui5/distribution"
 
 # Remove thisroot.*
 rm "${PREFIX}"/bin/thisroot.*

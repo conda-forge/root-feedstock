@@ -11,6 +11,8 @@ context:
   # numba for supported python versions
   unsupported_numba_pyversion: "3.15"
   preferred_root_cxx_std: "20"
+  # Must match root-source/builtins/openui5/CMakeLists.txt
+  openui5_version: "1.152.0"
 
 recipe:
   name: root
@@ -49,9 +51,9 @@ source:
     sha256: e5d82888750bda70090ac4bff355734000372c983a3eff11d67efa09f30d4b06
     file_name: jsroot-7.12.0.tar.gz
     target_directory: root-downloads
-  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/openui5-runtime-1.152.0.zip
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/openui5-runtime-${{ openui5_version }}.zip
     sha256: 4882023d4760ed4c20602e36dd183b02a538fc7e8bbfda607b6e25bd1cbbcdb1
-    file_name: openui5-runtime-1.152.0.zip
+    file_name: openui5-runtime-${{ openui5_version }}.zip
     target_directory: root-downloads
   - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/RenderCore-2.3.2.tar.gz
     sha256: a9f786baa49b923f45d09c589ca2e31d927790196968d7ebd1d4fda86e63c4d8
@@ -96,6 +98,8 @@ outputs:
         exclude:
           - LICENSE
           - README/**
+          # Packaged once, as noarch, in root-openui5
+          - ui5/distribution/**
     requirements:
       # LLVM is linked statically into libCling; libllvm only comes from llvm's run_exports
       ignore_run_exports:
@@ -192,6 +196,7 @@ outputs:
         - clangdev ${{ clang_version }}.* ${{ clang_patches_version }}*
       run:
         - root_cxx_standard ==${{ root_cxx_std }}
+        - ${{ pin_subpackage('root-openui5', exact=True) }}
         - python
         - libpython
         - numpy
@@ -286,6 +291,50 @@ outputs:
           - "root -b -l -q -x \"${PREFIX}/tutorials/analysis/tree/run_h1analysis.C\""
           - root -l -b -q -x test.cpp++
           - "jupyter-kernelspec list | grep ' root '"
+
+  - package:
+      name: root-openui5
+      version: ${{ openui5_version }}
+    build:
+      noarch: generic
+      # Identical in every job; the ROOT version in the string keeps the files
+      # of different ROOT releases, which may trim differently, apart.
+      string: root${{ tag_name | replace("-", "") }}_${{ build_number }}
+      variant:
+        # conda-smithy splits CI jobs only by the variant keys that every
+        # output uses; see root_cxx_standard below.
+        use_keys:
+          - python
+          - root_cxx_std
+      script:
+        - mkdir -p "${PREFIX}/ui5/distribution"
+        - cmake -E chdir "${PREFIX}/ui5/distribution" cmake -E tar xf "${SRC_DIR}/root-downloads/openui5-runtime-${{ openui5_version }}.zip"
+        # Keep only what ROOT's web GUIs use; TrimOpenUI5.cmake is also proposed upstream
+        # for ROOT's own openui5 builtin
+        - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -P "${RECIPE_DIR}/TrimOpenUI5.cmake"
+        - cp "${PREFIX}/ui5/distribution/LICENSE.txt" "${SRC_DIR}/openui5-LICENSE.txt"
+        - cp "${PREFIX}/ui5/distribution/THIRDPARTY.txt" "${SRC_DIR}/openui5-THIRDPARTY.txt"
+    requirements:
+      build:
+        - cmake
+    tests:
+      - package_contents:
+          files:
+            exists:
+              - ui5/distribution/resources/sap-ui-core.js
+              - ui5/distribution/resources/sap/m/library-preload.js
+              - ui5/distribution/resources/sap/ui/core/themes/sap_fiori_3/library.css
+            not_exists:
+              - ui5/distribution/resources/**/*-dbg.js
+              - ui5/distribution/resources/**/*.map
+    about:
+      license: Apache-2.0
+      license_file:
+        - openui5-LICENSE.txt
+        - openui5-THIRDPARTY.txt
+      summary: The parts of the OpenUI5 runtime that ROOT's web-based GUIs use
+      homepage: https://openui5.org/
+      repository: https://github.com/UI5/openui5
 
   - package:
       name: root_cxx_standard
