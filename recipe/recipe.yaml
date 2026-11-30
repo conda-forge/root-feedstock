@@ -58,6 +58,8 @@ source:
       # and warn if the headers found at runtime differ from them
       - patches/0020-cling-Optionally-bundle-the-system-headers.patch
       - patches/0021-metacling-Warn-when-system-headers-drift-from-module.patch
+      # Let clad use a clad-tblgen built for the build machine when cross-compiling
+      - patches/0022-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
