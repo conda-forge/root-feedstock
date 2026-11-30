@@ -51,6 +51,13 @@ source:
       - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
       # root-project/root openui5-trim (chrisburr/root), not yet merged upstream
       - patches/0017-openui5-Install-only-the-parts-ROOT-uses.patch
+      # Keep Pythia8 and nlohmann_json headers out of the C++ modules
+      - patches/0018-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
+      - patches/0019-eve7-Only-forward-declare-nlohmann-json-in-REveEleme.patch
+      # Bundle the C/C++ standard library headers the modules are built from,
+      # and warn if the headers found at runtime differ from them
+      - patches/0020-cling-Optionally-bundle-the-system-headers.patch
+      - patches/0021-metacling-Warn-when-system-headers-drift-from-module.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
@@ -272,6 +279,14 @@ outputs:
             then: "XrdSecPROTOCOL=unix python -c \"import ROOT; ROOT.EnableImplicitMT(); rdf = ROOT.RDataFrame('DecayTree', 'root://eospublic.cern.ch//eos/opendata/lhcb/AntimatterMatters2017/data/B2HHH_MagnetUp.root'); print(rdf.AsNumpy(['H1_PX']))\""
           - root -l -b -q -x test.cpp++
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <Python.h>')\""
+          # Headers outside the std module must match the ones it was built
+          # from (patch 0020), and no drift warning is expected (patch 0021)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <latch>\\n#include <barrier>\\n#include <print>')\""
+          - if: linux
+            then:
+              - test -d "${PREFIX}/etc/cling/sysheaders"
+              - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <sys/socket.h>\\n#include <netinet/in.h>\\n#include <poll.h>')\""
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; ! grep -q 'were built from differ from the ones found' startup.log"
           - if: not (osx and arm64) and build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
 

@@ -303,6 +303,9 @@ else
 fi
 CMAKE_PLATFORM_FLAGS+=("-Droottest=OFF")
 
+# Let the interpreter use the C/C++ standard library headers that its C++
+# modules were built from, instead of whichever ones the environment has
+CMAKE_PLATFORM_FLAGS+=("-Dbundle_system_headers=ON")
 CMAKE_PLATFORM_FLAGS+=("-DCLING_CXX_PATH=$(which $CXX)")
 CMAKE_PLATFORM_FLAGS+=("-DCLING_CXX_RLTV=$(basename $(which $CXX))")
 
