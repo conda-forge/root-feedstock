@@ -1,0 +1,258 @@
+From a58ade174d33a589a361451aa66570b99bb53296 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Sun, 29 Nov 2026 11:02:13 +0100
+Subject: [PATCH 1/2] [openui5] Install only the parts ROOT uses
+
+Since openui5 is downloaded as the complete runtime instead of the
+trimmed copy that was in the repository, the installed ui5/distribution
+grew from about 60 MB to about 450 MB. Most of it is never loaded by
+ROOT: other openui5 libraries, themes and translations that ROOT does
+not use, and a debug copy and source map of every script.
+
+Remove those parts after unpacking, as was done for the bundled copy.
+The libraries to keep and the libraries they depend on are taken from
+the manifest.json of each library, so that upgrading openui5 does not
+require updating a file list. This leaves about 120 MB.
+---
+ builtins/openui5/CMakeLists.txt    |   3 +-
+ builtins/openui5/TrimOpenUI5.cmake | 130 +++++++++++++++++++++++++++++
+ 2 files changed, 132 insertions(+), 1 deletion(-)
+ create mode 100644 builtins/openui5/TrimOpenUI5.cmake
+
+diff --git a/builtins/openui5/CMakeLists.txt b/builtins/openui5/CMakeLists.txt
+index 357eef0639c9..8ccb6f36968f 100644
+--- a/builtins/openui5/CMakeLists.txt
++++ b/builtins/openui5/CMakeLists.txt
+@@ -8,7 +8,8 @@ ExternalProject_Add(
+         https://github.com/UI5/openui5/releases/download/${OPENUI5_VERSION}/openui5-runtime-${OPENUI5_VERSION}.zip
+     URL_HASH SHA256=${OPENUI5_HASH}
+     CONFIGURE_COMMAND ""
+-    BUILD_COMMAND ""
++    # Keep only the parts of the runtime that ROOT uses
++    BUILD_COMMAND ${CMAKE_COMMAND} -DOPENUI5_DIR=<SOURCE_DIR> -P ${CMAKE_CURRENT_SOURCE_DIR}/TrimOpenUI5.cmake
+     INSTALL_COMMAND ""
+     SOURCE_DIR ${CMAKE_BINARY_DIR}/ui5/distribution
+     TIMEOUT 600
+diff --git a/builtins/openui5/TrimOpenUI5.cmake b/builtins/openui5/TrimOpenUI5.cmake
+new file mode 100644
+index 000000000000..0af965481082
+--- /dev/null
++++ b/builtins/openui5/TrimOpenUI5.cmake
+@@ -0,0 +1,130 @@
++# Remove the parts of the openui5 runtime that ROOT's web GUIs do not use.
++#
++# The runtime archive contains every openui5 library, all themes and texts in
++# every language, plus a debug copy and a source map of each script; installed
++# as is, it takes about 450 MB. Keep only the libraries used by ROOT (and the
++# ones they depend on), the themes ROOT uses, English texts, and no debug
++# sources, which brings it down to about 120 MB.
++#
++# Usage: cmake -DOPENUI5_DIR=<distribution directory> -P TrimOpenUI5.cmake
++
++cmake_minimum_required(VERSION 3.26)
++
++if(NOT IS_DIRECTORY "${OPENUI5_DIR}/resources")
++  message(FATAL_ERROR "OPENUI5_DIR='${OPENUI5_DIR}' does not contain a resources directory")
++endif()
++set(resources "${OPENUI5_DIR}/resources")
++
++# Libraries used by ROOT's ui5/ and js/ code; their dependencies are kept too.
++set(keep_libraries
++  sap.m
++  sap.tnt
++  sap.ui.codeeditor
++  sap.ui.commons
++  sap.ui.core
++  sap.ui.layout
++  sap.ui.table
++  sap.ui.unified
++  sap.uxap
++)
++set(keep_themes base sap_fiori_3 sap_fiori_3_dark sap_horizon sap_horizon_dark)
++
++# Find all libraries and their dependencies from their manifest.json
++file(GLOB_RECURSE manifests "${resources}/*/manifest.json")
++set(all_libraries)
++foreach(manifest IN LISTS manifests)
++  file(READ "${manifest}" json)
++  string(JSON type ERROR_VARIABLE err GET "${json}" "sap.app" "type")
++  if(err OR NOT type STREQUAL "library")
++    continue()
++  endif()
++  string(JSON name GET "${json}" "sap.app" "id")
++  get_filename_component(dir "${manifest}" DIRECTORY)
++  set(lib_dir_${name} "${dir}")
++  set(lib_deps_${name})
++  # Lazy dependencies are kept as well, they may be loaded at runtime
++  string(JSON libs ERROR_VARIABLE err GET "${json}" "sap.ui5" "dependencies" "libs")
++  if(NOT err)
++    string(JSON n LENGTH "${libs}")
++    if(n GREATER 0)
++      math(EXPR last "${n} - 1")
++      foreach(i RANGE ${last})
++        string(JSON dep MEMBER "${libs}" ${i})
++        list(APPEND lib_deps_${name} ${dep})
++      endforeach()
++    endif()
++  endif()
++  list(APPEND all_libraries ${name})
++endforeach()
++
++set(keep)
++set(todo ${keep_libraries})
++while(todo)
++  list(POP_FRONT todo name)
++  if(name IN_LIST keep)
++    continue()
++  endif()
++  if(NOT name IN_LIST all_libraries)
++    message(FATAL_ERROR "openui5 library ${name} is needed by ROOT but not part of the runtime")
++  endif()
++  list(APPEND keep ${name})
++  list(APPEND todo ${lib_deps_${name}})
++endwhile()
++list(SORT keep)
++message(STATUS "Keeping openui5 libraries: ${keep}")
++
++# Remove the libraries that are not kept, unless a kept library lives inside
++foreach(name IN LISTS all_libraries)
++  if(name IN_LIST keep)
++    continue()
++  endif()
++  set(dir "${lib_dir_${name}}")
++  set(contains_kept FALSE)
++  foreach(k IN LISTS keep)
++    string(FIND "${lib_dir_${k}}/" "${dir}/" pos)
++    if(pos EQUAL 0)
++      set(contains_kept TRUE)
++    endif()
++  endforeach()
++  if(NOT contains_kept)
++    file(REMOVE_RECURSE "${dir}")
++  endif()
++endforeach()
++
++# Remove the themes that are not used
++file(GLOB_RECURSE entries LIST_DIRECTORIES TRUE "${resources}/*")
++foreach(dir IN LISTS entries)
++  get_filename_component(parent "${dir}" DIRECTORY)
++  get_filename_component(parent_name "${parent}" NAME)
++  get_filename_component(theme "${dir}" NAME)
++  if(IS_DIRECTORY "${dir}" AND parent_name STREQUAL "themes" AND NOT theme IN_LIST keep_themes)
++    file(REMOVE_RECURSE "${dir}")
++  endif()
++endforeach()
++
++# Remove debug sources, source maps, and texts in languages other than English
++file(GLOB_RECURSE files "${resources}/*")
++foreach(f IN LISTS files)
++  get_filename_component(name "${f}" NAME)
++  if(name MATCHES "-dbg\\." OR name MATCHES "\\.map$"
++     OR (name MATCHES "^messagebundle_" AND NOT name MATCHES "^messagebundle_en")
++     OR (f MATCHES "/cldr/" AND NOT name STREQUAL "en.json"))
++    file(REMOVE "${f}")
++  endif()
++endforeach()
++
++# Remove the directories left empty, deepest first
++file(GLOB_RECURSE entries LIST_DIRECTORIES TRUE "${resources}/*")
++set(dirs)
++foreach(e IN LISTS entries)
++  if(IS_DIRECTORY "${e}")
++    list(APPEND dirs "${e}")
++  endif()
++endforeach()
++list(SORT dirs ORDER DESCENDING)
++foreach(dir IN LISTS dirs)
++  file(GLOB children "${dir}/*")
++  if(NOT children)
++    file(REMOVE "${dir}")
++  endif()
++endforeach()
+-- 
+2.47.1
+
+
+From a7a5de2a5e47177e938e0758ef57edcbb516beb5 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Sun, 29 Nov 2026 20:18:36 +0100
+Subject: [PATCH 2/2] [openui5] Also remove unused bootstraps and editor modes
+
+The trimmed runtime still contains files that ROOT never loads: the
+bootstrap variants other than sap-ui-core.js (about 20 MB for the
+sap.ui.integration ones alone), the test frameworks, pseudo-locale
+texts, and almost 200 language modes, 48 themes, and many extensions
+of the ACE editor that RBrowser does not use. Removing them leaves
+about 87 MB instead of 120 MB.
+
+This is kept as a separate step because, unlike the libraries, these
+lists cannot be derived from the runtime: the ACE modes have to follow
+the setType() calls in ui5/browser/controller/Browser.controller.js.
+---
+ builtins/openui5/TrimOpenUI5.cmake | 50 ++++++++++++++++++++++++++++++
+ 1 file changed, 50 insertions(+)
+
+diff --git a/builtins/openui5/TrimOpenUI5.cmake b/builtins/openui5/TrimOpenUI5.cmake
+index 0af965481082..d67e4e3cc0e5 100644
+--- a/builtins/openui5/TrimOpenUI5.cmake
++++ b/builtins/openui5/TrimOpenUI5.cmake
+@@ -113,6 +113,56 @@ foreach(f IN LISTS files)
+   endif()
+ endforeach()
+ 
++# Remove the bootstrap variants other than sap-ui-core.js, which is the one
++# JSROOT loads, and the test frameworks
++file(GLOB bootstraps "${resources}/sap-ui-*.js")
++foreach(f IN LISTS bootstraps)
++  get_filename_component(name "${f}" NAME)
++  if(NOT name STREQUAL "sap-ui-core.js")
++    file(REMOVE "${f}")
++  endif()
++endforeach()
++file(REMOVE_RECURSE "${resources}/sap/ui/test" "${resources}/sap/ui/qunit")
++file(GLOB_RECURSE pseudo_locales "${resources}/messagebundle_en_US_sap*.properties")
++file(REMOVE ${pseudo_locales})
++
++# Keep only the ACE editor modes that RBrowser uses (see setType() calls in
++# ui5/browser/controller/Browser.controller.js), the themes that
++# sap.ui.codeeditor uses, and the extensions for completion and search
++set(ace "${resources}/sap/ui/codeeditor/js/ace")
++set(ace_modes c_cpp css fortran html javascript json latex markdown plain_text python sh xml)
++set(ace_workers base css html javascript json xml)
++set(ace_extensions language_tools beautify searchbox)
++file(GLOB ace_files "${ace}/*.js" "${ace}/snippets/*.js")
++foreach(f IN LISTS ace_files)
++  get_filename_component(name "${f}" NAME_WE)
++  get_filename_component(dir "${f}" DIRECTORY)
++  if(dir STREQUAL "${ace}/snippets")
++    set(keep FALSE)
++    if(name IN_LIST ace_modes)
++      set(keep TRUE)
++    endif()
++  elseif(name STREQUAL "ace")
++    set(keep TRUE)
++  elseif(name MATCHES "^(mode|worker|ext|theme)-(.+)$")
++    set(kind "${CMAKE_MATCH_1}")
++    set(what "${CMAKE_MATCH_2}")
++    set(keep FALSE)
++    if((kind STREQUAL "mode" AND what IN_LIST ace_modes)
++       OR (kind STREQUAL "worker" AND what IN_LIST ace_workers)
++       OR (kind STREQUAL "ext" AND what IN_LIST ace_extensions)
++       OR (kind STREQUAL "theme" AND what MATCHES "^tomorrow"))
++      set(keep TRUE)
++    endif()
++  else()
++    # keybinding-*.js and anything else at the top level of ace/
++    set(keep FALSE)
++  endif()
++  if(NOT keep)
++    file(REMOVE "${f}")
++  endif()
++endforeach()
++
+ # Remove the directories left empty, deepest first
+ file(GLOB_RECURSE entries LIST_DIRECTORIES TRUE "${resources}/*")
+ set(dirs)
+-- 
+2.47.1
+

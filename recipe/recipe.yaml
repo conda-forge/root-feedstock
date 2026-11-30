@@ -49,6 +49,8 @@ source:
       - patches/0012-fix-Set-default-visibility-on-dictionary-targets-for.patch
       - patches/0013-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
       - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
+      # root-project/root openui5-trim (chrisburr/root), not yet merged upstream
+      - patches/0017-openui5-Install-only-the-parts-ROOT-uses.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
@@ -362,9 +364,8 @@ outputs:
       script:
         - mkdir -p "${PREFIX}/ui5/distribution"
         - cmake -E chdir "${PREFIX}/ui5/distribution" cmake -E tar xf "${SRC_DIR}/root-downloads/openui5-runtime-${{ openui5_version }}.zip"
-        # Keep only what ROOT's web GUIs use; TrimOpenUI5.cmake is also proposed upstream
-        # for ROOT's own openui5 builtin
-        - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -P "${RECIPE_DIR}/TrimOpenUI5.cmake"
+        # Keep only what ROOT's web GUIs use, with the script added by patch 0017
+        - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -P "${SRC_DIR}/root-source/builtins/openui5/TrimOpenUI5.cmake"
         - cp "${PREFIX}/ui5/distribution/LICENSE.txt" "${SRC_DIR}/openui5-LICENSE.txt"
         - cp "${PREFIX}/ui5/distribution/THIRDPARTY.txt" "${SRC_DIR}/openui5-THIRDPARTY.txt"
     requirements:
