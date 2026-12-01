@@ -1,7 +1,7 @@
 context:
   name: root
   tag_name: 6-38-06
-  build_number: 0
+  build_number: 1
   clang_version: 20.1.8
   clang_patches_version: root_63800
   builtin_clang: false
@@ -49,6 +49,8 @@ source:
     - patches/0022-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
     - patches/0023-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
     - patches/0024-cmake-Quote-list-valued-cache-variable-in-root-conf.patch
+    # conda-forge/root-feedstock#396
+    - patches/0025-cling-Treat-builtin-headers-as-part-of-system-module.patch
 build:
   number: ${{ build_number }}
   skip:
@@ -268,6 +270,10 @@ outputs:
             - test_pyroot.py
             - test_roofit_multiprocess.py
         script:
+          # This environment activates the compiler, which on macOS selects a
+          # newer SDK than the build's: clang's builtin headers must still
+          # resolve (conda-forge/root-feedstock#396)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
           - if: python < unsupported_numba_pyversion
