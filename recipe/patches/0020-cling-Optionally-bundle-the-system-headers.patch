@@ -32,34 +32,43 @@ headers of other libraries, which often share /usr/include.
 ACLiC and the compiler it invokes are not affected: the bundled
 directories are system include directories, which are not passed on.
 
-On macOS only libc++ is bundled; the SDK is found as before.
+On macOS libc++ and the C headers of the SDK (its usr/include) are
+bundled the same way, the latter in a directory named after the SDK,
+together with the copies of clang's or libc++'s headers that the SDK
+shadows, like <tgmath.h>. The SDK found at run time keeps providing the
+frameworks and the headers that were not bundled. Otherwise, the
+modules embed the C headers of the SDK of the build while the headers
+outside of them are parsed from whatever SDK is installed, and e.g.
+<sys/socket.h> fails with
+
+  unknown type name 'msg_namelen'
 ---
  cmake/modules/RootBuildOptions.cmake          |   1 +
- cmake/modules/RootBundleSystemHeaders.cmake   | 331 ++++++++++++++++++
+ cmake/modules/RootBundleSystemHeaders.cmake   | 383 ++++++++++++++++++
  interpreter/CMakeLists.txt                    |  14 +
- .../cling/lib/Interpreter/CIFactory.cpp       |  90 ++++-
+ .../cling/lib/Interpreter/CIFactory.cpp       |  90 +++-
  .../cling/lib/Interpreter/CMakeLists.txt      |  16 +
- 5 files changed, 451 insertions(+), 1 deletion(-)
+ 5 files changed, 503 insertions(+), 1 deletion(-)
  create mode 100644 cmake/modules/RootBundleSystemHeaders.cmake
 
 diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
-index 8e37848971b..8ee4ea1c2ac 100644
+index 8e378489..50d386b4 100644
 --- a/cmake/modules/RootBuildOptions.cmake
 +++ b/cmake/modules/RootBuildOptions.cmake
 @@ -118,6 +118,7 @@ ROOT_BUILD_OPTION(builtin_xrootd OFF "Build XRootD from an automatically downloa
  ROOT_BUILD_OPTION(builtin_xxhash OFF "Build xxHash from an automatically downloaded source tarball (requires network)")
  ROOT_BUILD_OPTION(builtin_zlib OFF "Build zlib from an automatically downloaded source tarball (requires network)")
  ROOT_BUILD_OPTION(builtin_zstd OFF "Build zstd from an automatically downloaded source tarball (requires network)")
-+ROOT_BUILD_OPTION(bundle_system_headers OFF "Bundle the C and C++ standard library headers that the interpreter's modules and PCH are built from, and make the interpreter use them instead of the ones installed on the system (Linux; on macOS libc++ only)")
++ROOT_BUILD_OPTION(bundle_system_headers OFF "Bundle the C and C++ standard library headers that the interpreter's modules and PCH are built from, and make the interpreter use them instead of the ones installed on the system (not on Windows)")
  ROOT_BUILD_OPTION(ccache OFF "Enable ccache usage for speeding up builds")
  ROOT_BUILD_OPTION(cefweb OFF "Enable support for CEF (Chromium Embedded Framework) web-based display")
  ROOT_BUILD_OPTION(check_connection ON "Fail the configuration step if there is no internet connection, but it's required for the build")
 diff --git a/cmake/modules/RootBundleSystemHeaders.cmake b/cmake/modules/RootBundleSystemHeaders.cmake
 new file mode 100644
-index 00000000000..6ed15533526
+index 00000000..e5048ccd
 --- /dev/null
 +++ b/cmake/modules/RootBundleSystemHeaders.cmake
-@@ -0,0 +1,331 @@
+@@ -0,0 +1,383 @@
 +# Copyright (C) 1995-2026, Rene Brun and Fons Rademakers.
 +# All rights reserved.
 +#
@@ -82,7 +91,9 @@ index 00000000000..6ed15533526
 +# the C library (including the kernel headers) that a list of C, POSIX and common Linux headers
 +# and the C++ standard library headers include. Other headers keep being found in the system
 +# directories, which stay in the search path after the bundled ones.
-+# On macOS only libc++ is copied: the SDK keeps being used from the system.
++# On macOS the same is done with libc++ and the C headers of the SDK (its usr/include), which are
++# copied to a directory named after the SDK. The SDK found at run time keeps providing the
++# frameworks and the headers that were not bundled.
 +#
 +# Sets CLING_BUNDLED_CXX_INCL and CLING_BUNDLED_C_INCL in the parent scope: the bundled
 +# directories, relative to etc/cling, in search order and separated by ':'.
@@ -114,6 +125,8 @@ index 00000000000..6ed15533526
 +  sys/random.h sys/sendfile.h sys/signalfd.h sys/statfs.h sys/syscall.h sys/sysinfo.h
 +  sys/sysmacros.h sys/timerfd.h sys/ucontext.h sys/user.h sys/vfs.h sys/xattr.h ucontext.h utmp.h
 +  values.h
++  # macOS
++  AvailabilityMacros.h TargetConditionals.h
 +)
 +
 +# Returns in OUT the include directories of the C++ compiler, in search order.
@@ -142,6 +155,22 @@ index 00000000000..6ed15533526
 +  set(${OUT} "${dirs}" PARENT_SCOPE)
 +endfunction()
 +
++# Sets OUT to the path of the bundled copy of DIR, relative to the bundle: the path of DIR below
++# COMMON, or below the directory of the macOS SDK SDK_DIR prefixed with the name of the SDK.
++function(_root_sysheaders_rel OUT DIR COMMON SDK_DIR)
++  if(SDK_DIR)
++    _root_sysheaders_is_inside(in_sdk "${DIR}" "${SDK_DIR}")
++    if(in_sdk)
++      get_filename_component(sdk_name "${SDK_DIR}" NAME)
++      file(RELATIVE_PATH rel "${SDK_DIR}/" "${DIR}")
++      set(${OUT} "${sdk_name}/${rel}" PARENT_SCOPE)
++      return()
++    endif()
++  endif()
++  file(RELATIVE_PATH rel "${COMMON}/" "${DIR}")
++  set(${OUT} "${rel}" PARENT_SCOPE)
++endfunction()
++
 +# Sets OUT to TRUE if PATH is DIR or inside of it.
 +function(_root_sysheaders_is_inside OUT PATH DIR)
 +  string(LENGTH "${DIR}/" len)
@@ -162,8 +191,10 @@ index 00000000000..6ed15533526
 +  set(compiler ${CMAKE_CXX_COMPILER} ${compiler_arg1})
 +  string(REGEX MATCHALL "(--gcc-toolchain|--gcc-install-dir|--sysroot|--target|-stdlib)=[^ ]+"
 +         compiler_flags "${CMAKE_CXX_FLAGS}")
++  set(sdk_dir)
 +  if(APPLE AND CMAKE_OSX_SYSROOT)
 +    list(APPEND compiler_flags -isysroot ${CMAKE_OSX_SYSROOT})
++    file(REAL_PATH "${CMAKE_OSX_SYSROOT}" sdk_dir)
 +  endif()
 +  list(APPEND compiler ${compiler_flags})
 +
@@ -213,23 +244,28 @@ index 00000000000..6ed15533526
 +        continue()
 +      endif()
 +    endif()
-+    if(NOT APPLE)
-+      list(APPEND c_dirs "${dir}")
-+      list(APPEND c_lex_dirs "${lex_dir}")
-+    endif()
++    list(APPEND c_dirs "${dir}")
++    list(APPEND c_lex_dirs "${lex_dir}")
 +  endforeach()
 +  if(NOT cxx_dirs)
 +    message(FATAL_ERROR "bundle_system_headers: cannot find the C++ standard library headers of '${compiler}'")
 +  endif()
-+  if(NOT APPLE AND NOT c_dirs)
++  if(NOT c_dirs)
 +    message(FATAL_ERROR "bundle_system_headers: cannot find the C library headers of '${compiler}'")
 +  endif()
 +
 +  # The bundle mirrors the layout below the closest common parent of all directories, so that it
-+  # is obvious where each header came from.
++  # is obvious where each header came from. The macOS SDK is not below the same parent as the
++  # toolchain and gets a directory of its own (see _root_sysheaders_rel).
 +  list(GET cxx_dirs 0 common)
 +  get_filename_component(common "${common}" DIRECTORY)
 +  foreach(dir IN LISTS cxx_dirs c_dirs)
++    if(sdk_dir)
++      _root_sysheaders_is_inside(in_sdk "${dir}" "${sdk_dir}")
++      if(in_sdk)
++        continue()
++      endif()
++    endif()
 +    get_filename_component(parent "${dir}" DIRECTORY)
 +    while(TRUE)
 +      _root_sysheaders_is_inside(inside "${parent}" "${common}")
@@ -246,7 +282,7 @@ index 00000000000..6ed15533526
 +  # Recreate the bundle only if the compiler or its directories changed, to not touch the headers
 +  # (and the module files depending on them) on every configuration.
 +  execute_process(COMMAND ${compiler} --version OUTPUT_VARIABLE compiler_version)
-+  set(key "${compiler};${compiler_version};${CMAKE_CXX_STANDARD};${cxx_dirs};${c_dirs};${ROOT_BUNDLED_C_HEADERS}")
++  set(key "${compiler};${compiler_version};${CMAKE_CXX_STANDARD};${cxx_dirs};${c_dirs};${sdk_dir};${ROOT_BUNDLED_C_HEADERS}")
 +  set(key_file ${CMAKE_CURRENT_BINARY_DIR}/sysheaders.key)
 +  set(cache_file ${CMAKE_CURRENT_BINARY_DIR}/sysheaders.cmake)
 +  if(EXISTS ${key_file} AND EXISTS ${cache_file} AND IS_DIRECTORY ${dest})
@@ -268,7 +304,7 @@ index 00000000000..6ed15533526
 +  set(cxx_incl)
 +  set(copied)
 +  foreach(dir IN LISTS cxx_dirs)
-+    file(RELATIVE_PATH rel "${common}/" "${dir}")
++    _root_sysheaders_rel(rel "${dir}" "${common}" "${sdk_dir}")
 +    list(APPEND cxx_incl "${dest_name}/${rel}")
 +    set(inside FALSE)
 +    foreach(done IN LISTS copied)
@@ -310,6 +346,31 @@ index 00000000000..6ed15533526
 +          string(APPEND deps " ${header_deps}")
 +        else()
 +          message(STATUS "bundle_system_headers: skipping <${header}>, which cannot be included")
++        endif()
++      endforeach()
++    endif()
++    if(APPLE)
++      # The SDK has its own copies of some headers of clang's resource directory or of libc++,
++      # which shadow them (<tgmath.h>, <float.h>, ...). Bundle those too, with what they include.
++      string(REPLACE "\\\n" " " listed "${deps}")
++      separate_arguments(listed UNIX_COMMAND "${listed}")
++      set(shadowed)
++      foreach(header IN LISTS ROOT_BUNDLED_C_HEADERS)
++        foreach(dir lex_dir IN ZIP_LISTS c_dirs c_lex_dirs)
++          if(EXISTS "${dir}/${header}" AND NOT "${dir}/${header}" IN_LIST listed
++             AND NOT "${lex_dir}/${header}" IN_LIST listed)
++            list(APPEND shadowed "${dir}/${header}")
++          endif()
++        endforeach()
++      endforeach()
++      foreach(file IN LISTS shadowed)
++        file(WRITE ${seed_file} "#include \"${file}\"\n")
++        execute_process(COMMAND ${compiler} -xc -M ${seed_file}
++                        OUTPUT_VARIABLE file_deps ERROR_QUIET RESULT_VARIABLE rc)
++        if(rc EQUAL 0)
++          string(APPEND deps " ${file_deps}")
++        else()
++          message(STATUS "bundle_system_headers: skipping ${file}, which cannot be included")
 +        endif()
 +      endforeach()
 +    endif()
@@ -356,7 +417,7 @@ index 00000000000..6ed15533526
 +      endif()
 +      list(GET c_dirs ${best} dir)
 +      list(APPEND c_dirs_used "${dir}")
-+      file(RELATIVE_PATH rel "${common}/" "${dir}")
++      _root_sysheaders_rel(rel "${dir}" "${common}" "${sdk_dir}")
 +      if(best_rel)
 +        set(rel "${rel}/${best_rel}")
 +      endif()
@@ -378,7 +439,7 @@ index 00000000000..6ed15533526
 +    endforeach()
 +    foreach(dir IN LISTS c_dirs)
 +      if(dir IN_LIST c_dirs_used)
-+        file(RELATIVE_PATH rel "${common}/" "${dir}")
++        _root_sysheaders_rel(rel "${dir}" "${common}" "${sdk_dir}")
 +        list(APPEND c_incl "${dest_name}/${rel}")
 +      endif()
 +    endforeach()
@@ -392,7 +453,7 @@ index 00000000000..6ed15533526
 +  set(CLING_BUNDLED_C_INCL "${c_incl}" PARENT_SCOPE)
 +endfunction()
 diff --git a/interpreter/CMakeLists.txt b/interpreter/CMakeLists.txt
-index 9fee9395d96..2936ecccd76 100644
+index 9fee9395..2936eccc 100644
 --- a/interpreter/CMakeLists.txt
 +++ b/interpreter/CMakeLists.txt
 @@ -474,6 +474,17 @@ if (builtin_cling)
@@ -424,7 +485,7 @@ index 9fee9395d96..2936ecccd76 100644
    find_package(Cling REQUIRED CONFIG PATHS ${Cling_DIR} "${Cling_DIR}/lib/cmake/cling" "${Cling_DIR}/cmake" NO_DEFAULT_PATH)
    find_package(Clang REQUIRED CONFIG PATHS ${Cling_DIR} "${Cling_DIR}/lib/cmake/clang" "${Cling_DIR}/cmake" NO_DEFAULT_PATH)
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index 865d7e3e9a7..fd611dd6a22 100644
+index 785dbbaa..7a8f8331 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
 @@ -51,6 +51,7 @@
@@ -547,7 +608,7 @@ index 865d7e3e9a7..fd611dd6a22 100644
    static void SetClingCustomLangOpts(LangOptions& Opts,
                                       const CompilerOptions& CompilerOpts) {
      Opts.EmitAllDecls = 0; // Otherwise if PCH attached will codegen all decls.
-@@ -1611,6 +1694,11 @@ namespace {
+@@ -1621,6 +1704,11 @@ namespace {
      // But in general we'll happily go on.
      Diags->Reset();
  
@@ -560,7 +621,7 @@ index 865d7e3e9a7..fd611dd6a22 100644
      std::unique_ptr<CompilerInstance> CI(new CompilerInstance(std::move(InvocationPtr)));
      CI->setDiagnostics(Diags.get()); // Diags is ref-counted
 diff --git a/interpreter/cling/lib/Interpreter/CMakeLists.txt b/interpreter/cling/lib/Interpreter/CMakeLists.txt
-index 0474f07d989..4294c477a33 100644
+index 0474f07d..4294c477 100644
 --- a/interpreter/cling/lib/Interpreter/CMakeLists.txt
 +++ b/interpreter/cling/lib/Interpreter/CMakeLists.txt
 @@ -340,6 +340,22 @@ else()
@@ -587,5 +648,5 @@ index 0474f07d989..4294c477a33 100644
  # Also means cling-compiledata.h.in should be edited never cling-compiledata.h
  
 -- 
-2.47.1
+2.55.0
 

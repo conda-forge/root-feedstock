@@ -22,11 +22,12 @@ versions, as these often keep their size from one release to the next.
 If any header differs, issue a single warning with the count, two
 examples and the libstdc++ and glibc versions of the build and on disk.
 
-On macOS the headers of the SDK are not compared. The SDK is the one of
-the Xcode or Command Line Tools installation at hand, which ROOT neither
-ships nor can require, so it differs from the one of the build for
-practically every user. Only libc++ and clang's own headers, which ROOT
-can guarantee, are compared there.
+On macOS the headers found in the SDK are not compared. The SDK is the
+one of the Xcode or Command Line Tools installation at hand, which ROOT
+neither ships nor can require, so it differs from the one of the build
+for practically every user. Only the headers that ROOT ships are
+compared there: libc++, clang's own and, with bundle_system_headers, the
+bundled C headers of the SDK of the build.
 
 Root.CheckSystemHeaders in .rootrc, or the environment variable
 ROOT_CHECK_SYSTEM_HEADERS, set to 0 disables the check, and set to 2
@@ -34,8 +35,8 @@ compares the content of all headers, which takes about 10 ms more.
 ---
  config/rootrc.in                    |   6 +
  core/dictgen/src/rootcling_impl.cxx |   4 +
- core/metacling/src/TCling.cxx       | 316 ++++++++++++++++++++++++++++
- 3 files changed, 326 insertions(+)
+ core/metacling/src/TCling.cxx       | 318 ++++++++++++++++++++++++++++
+ 3 files changed, 328 insertions(+)
 
 diff --git a/config/rootrc.in b/config/rootrc.in
 index b4d92a1a..a6c19d60 100644
@@ -70,7 +71,7 @@ index a764985b..2bdcc5f4 100644
     clingArgs.push_back("-main-file-name");
     clingArgs.push_back("-Xclang");
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index d36e0bd1..322d09b6 100644
+index d36e0bd1..8cfdb0a4 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
 @@ -102,6 +102,7 @@ clang/LLVM technology.
@@ -89,7 +90,7 @@ index d36e0bd1..322d09b6 100644
  
  #include <algorithm>
  #include <iostream>
-@@ -1337,6 +1339,318 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
+@@ -1337,6 +1339,320 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
                         )CODE");
  }
  
@@ -206,10 +207,12 @@ index d36e0bd1..322d09b6 100644
 +/// often keep their size from one release to the next. Comparing the content
 +/// of all headers takes about 10 ms, so it is only done on request.
 +///
-+/// On macOS the headers of the SDK (the sysroot) are not compared: the SDK is
-+/// the one of the Xcode or Command Line Tools installation at hand, which ROOT
-+/// neither ships nor can require, so it differs from the one of the build for
-+/// practically everybody. Only libc++ and clang's own headers are compared.
++/// On macOS the headers found in the SDK (the sysroot) are not compared: the
++/// SDK is the one of the Xcode or Command Line Tools installation at hand,
++/// which ROOT neither ships nor can require, so it differs from the one of the
++/// build for practically everybody. The headers that ROOT ships, libc++,
++/// clang's and, with bundle_system_headers, the C headers of the SDK of the
++/// build, are compared.
 +///
 +/// `Root.CheckSystemHeaders` in .rootrc, or the environment variable
 +/// ROOT_CHECK_SYSTEM_HEADERS, set to 0 (or no) disables the check, and 2 also
@@ -329,7 +332,7 @@ index d36e0bd1..322d09b6 100644
 +#ifdef R__MACOSX
 +         // The SDK comes from the Xcode or Command Line Tools installation at
 +         // hand, not with ROOT, and is practically never the one of the build.
-+         // Only check the headers that ROOT can guarantee (libc++, clang's).
++         // Only check the headers that ROOT ships (libc++, clang's, bundled).
 +         if (buildDirs[bestDir].fInSysroot)
 +            continue;
 +#endif
@@ -408,7 +411,7 @@ index d36e0bd1..322d09b6 100644
  static void RegisterPreIncludedHeaders(cling::Interpreter &clingInterp)
  {
     std::string PreIncludes;
-@@ -1621,6 +1935,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
+@@ -1621,6 +1937,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
     fMetaProcessor = std::make_unique<cling::MetaProcessor>(*fInterpreter, fMPOuts);
  
     RegisterCxxModules(*fInterpreter);

@@ -323,12 +323,15 @@ outputs:
             - test.cpp
             - test_pyroot.py
             - test_roofit_multiprocess.py
+            - test_system_headers.py
         script:
           # Unlike root_base's, this environment activates the compiler, which
           # on macOS selects a newer SDK than the build's: clang's builtin
-          # headers must still resolve (patch 0011) and the SDK must not be
-          # reported as drifted (patch 0021)
+          # headers must still resolve (patch 0011), the C headers must come
+          # from the bundled SDK of the build (patch 0020) and the SDK must not
+          # be reported as drifted (patch 0021)
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
+          - python test_system_headers.py
           - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; ! grep -q 'were built from differ from the ones found' startup.log"
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
