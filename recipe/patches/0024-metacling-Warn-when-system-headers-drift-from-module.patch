@@ -1,10 +1,10 @@
-From 574519e0d9cefa1da3742ed83cad67821210a048 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Chris Burr <christopher.burr@cern.ch>
-Date: Mon, 30 Nov 2026 08:34:54 +0100
-Subject: [PATCH 21/21] [metacling] Warn when system headers drift from modules
+Date: Wed, 2 Dec 2026 00:29:53 +0100
+Subject: [PATCH] [metacling] Warn when system headers drift from modules
 
 The libc and std modules embed the headers they are built from and are
-not validated against the files on disk. If the C or C++ standard
+not checked against the files on disk. If the C or C++ standard
 library installed at run time differs from the one of the build, the
 interpreter keeps the declarations of the build but parses any header
 outside of the modules from disk, which fails in confusing ways or
@@ -22,24 +22,28 @@ versions, as these often keep their size from one release to the next.
 If any header differs, issue a single warning with the count, two
 examples and the libstdc++ and glibc versions of the build and on disk.
 
-On macOS the headers found in the SDK are not compared. The SDK is the
-one of the Xcode or Command Line Tools installation at hand, which ROOT
-neither ships nor can require, so it differs from the one of the build
-for practically every user. Only the headers that ROOT ships are
-compared there: libc++, clang's own and, with bundle_system_headers, the
-bundled C headers of the SDK of the build.
+On macOS the headers of the SDK are not compared. The SDK is the one of
+the Xcode or Command Line Tools installation at hand, which ROOT neither
+ships nor can require, so it differs from the one of the build for
+practically every user. Only libc++ and clang's own headers are
+compared there; the C headers are in the Darwin module, which is not
+looked at.
 
 Root.CheckSystemHeaders in .rootrc, or the environment variable
 ROOT_CHECK_SYSTEM_HEADERS, set to 0 disables the check, and set to 2
 compares the content of all headers, which takes about 10 ms more.
+
+(cherry picked from commit 78b87b3b94821071db87572bf45e96b030a2f7aa)
+
+Upstream: https://github.com/root-project/root/pull/24471
 ---
  config/rootrc.in                    |   6 +
  core/dictgen/src/rootcling_impl.cxx |   4 +
- core/metacling/src/TCling.cxx       | 318 ++++++++++++++++++++++++++++
- 3 files changed, 328 insertions(+)
+ core/metacling/src/TCling.cxx       | 319 ++++++++++++++++++++++++++++
+ 3 files changed, 329 insertions(+)
 
 diff --git a/config/rootrc.in b/config/rootrc.in
-index b4d92a1a..a6c19d60 100644
+index b4d92a1a7c..a6c19d60b4 100644
 --- a/config/rootrc.in
 +++ b/config/rootrc.in
 @@ -345,6 +345,12 @@ Rint.History:            $(HOME)/.root_hist
@@ -56,7 +60,7 @@ index b4d92a1a..a6c19d60 100644
  # ACLiC customization.
  # ACLiC.Linkdef specifies the suffix that will be added to the script name to
 diff --git a/core/dictgen/src/rootcling_impl.cxx b/core/dictgen/src/rootcling_impl.cxx
-index a764985b..2bdcc5f4 100644
+index a764985b19..2bdcc5f4d3 100644
 --- a/core/dictgen/src/rootcling_impl.cxx
 +++ b/core/dictgen/src/rootcling_impl.cxx
 @@ -4129,6 +4129,10 @@ int RootClingMain(int argc,
@@ -71,7 +75,7 @@ index a764985b..2bdcc5f4 100644
     clingArgs.push_back("-main-file-name");
     clingArgs.push_back("-Xclang");
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index d36e0bd1..8cfdb0a4 100644
+index d36e0bd1a5..0cd8a99dab 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
 @@ -102,6 +102,7 @@ clang/LLVM technology.
@@ -90,7 +94,7 @@ index d36e0bd1..8cfdb0a4 100644
  
  #include <algorithm>
  #include <iostream>
-@@ -1337,6 +1339,320 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
+@@ -1337,6 +1339,321 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
                         )CODE");
  }
  
@@ -106,8 +110,8 @@ index d36e0bd1..8cfdb0a4 100644
 +   // The modules are not validated, so a different (vendor) version of clang
 +   // is no reason to not look at them.
 +   bool ReadFullVersionInformation(llvm::StringRef) override { return false; }
-+   bool ReadHeaderSearchOptions(const clang::HeaderSearchOptions &HSOpts, llvm::StringRef, llvm::StringRef,
-+                                bool) override
++   bool
++   ReadHeaderSearchOptions(const clang::HeaderSearchOptions &HSOpts, llvm::StringRef, llvm::StringRef, bool) override
 +   {
 +      fSysroot = HSOpts.Sysroot;
 +      return false;
@@ -161,9 +165,9 @@ index d36e0bd1..8cfdb0a4 100644
 +      Path = NormalizedPath(Path);
 +      // The driver passes the directories of the sysroot with the sysroot
 +      // already prepended (and IgnoreSysRoot set), so look at the final path.
-+      const bool inSysroot = hasSysroot && llvm::StringRef(Path).starts_with(NormalizedSysroot) &&
-+                             (Path.size() == NormalizedSysroot.size() ||
-+                              llvm::sys::path::is_separator(Path[NormalizedSysroot.size()]));
++      const bool inSysroot =
++         hasSysroot && llvm::StringRef(Path).starts_with(NormalizedSysroot) &&
++         (Path.size() == NormalizedSysroot.size() || llvm::sys::path::is_separator(Path[NormalizedSysroot.size()]));
 +      dirs.push_back({Path, Entry.Group, counts[Entry.Group]++, inSysroot});
 +   }
 +   return dirs;
@@ -207,12 +211,10 @@ index d36e0bd1..8cfdb0a4 100644
 +/// often keep their size from one release to the next. Comparing the content
 +/// of all headers takes about 10 ms, so it is only done on request.
 +///
-+/// On macOS the headers found in the SDK (the sysroot) are not compared: the
-+/// SDK is the one of the Xcode or Command Line Tools installation at hand,
-+/// which ROOT neither ships nor can require, so it differs from the one of the
-+/// build for practically everybody. The headers that ROOT ships, libc++,
-+/// clang's and, with bundle_system_headers, the C headers of the SDK of the
-+/// build, are compared.
++/// On macOS the headers of the SDK (the sysroot) are not compared: the SDK is
++/// the one of the Xcode or Command Line Tools installation at hand, which ROOT
++/// neither ships nor can require, so it differs from the one of the build for
++/// practically everybody. Only libc++ and clang's own headers are compared.
 +///
 +/// `Root.CheckSystemHeaders` in .rootrc, or the environment variable
 +/// ROOT_CHECK_SYSTEM_HEADERS, set to 0 (or no) disables the check, and 2 also
@@ -272,6 +274,8 @@ index d36e0bd1..8cfdb0a4 100644
 +   unsigned nDiffer = 0;
 +   // The files that define the version of the library, now.
 +   std::string currentCxxConfig, currentFeatures;
++   // A header can be an input file of both modules: compare it only once.
++   std::unordered_set<std::string> seen;
 +   const char *modules[] = {"libc", "std"};
 +   for (const char *moduleName : modules) {
 +      clang::Module *M = HS.getModuleMap().findModule(moduleName);
@@ -292,12 +296,11 @@ index d36e0bd1..8cfdb0a4 100644
 +         bool fSkip;
 +      };
 +      std::vector<Stored> stored;
-+      Reader.visitInputFileInfos(*MF, /*IncludeSystem=*/true,
-+                                 [&](const clang::serialization::InputFileInfo &IFI, bool) {
-+                                    // Transient files are checked too: rootcling marks all files so.
-+                                    stored.push_back(
-+                                       {static_cast<uint64_t>(IFI.StoredSize), IFI.ContentHash, IFI.Overridden});
-+                                 });
++      Reader.visitInputFileInfos(
++         *MF, /*IncludeSystem=*/true, [&](const clang::serialization::InputFileInfo &IFI, bool) {
++            // Transient files are checked too: rootcling marks all files so.
++            stored.push_back({static_cast<uint64_t>(IFI.StoredSize), IFI.ContentHash, IFI.Overridden});
++         });
 +      if (stored.size() != listener.fInputs.size())
 +         continue;
 +
@@ -332,10 +335,12 @@ index d36e0bd1..8cfdb0a4 100644
 +#ifdef R__MACOSX
 +         // The SDK comes from the Xcode or Command Line Tools installation at
 +         // hand, not with ROOT, and is practically never the one of the build.
-+         // Only check the headers that ROOT ships (libc++, clang's, bundled).
++         // Only check the headers that ROOT can guarantee (libc++, clang's).
 +         if (buildDirs[bestDir].fInSysroot)
 +            continue;
 +#endif
++         if (!seen.insert(Name).second)
++            continue;
 +         inputs.push_back({i, Name.substr(bestLen + 1), bestDir});
 +      }
 +      for (const Input &In : inputs) {
@@ -411,7 +416,7 @@ index d36e0bd1..8cfdb0a4 100644
  static void RegisterPreIncludedHeaders(cling::Interpreter &clingInterp)
  {
     std::string PreIncludes;
-@@ -1621,6 +1937,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
+@@ -1621,6 +1938,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
     fMetaProcessor = std::make_unique<cling::MetaProcessor>(*fInterpreter, fMPOuts);
  
     RegisterCxxModules(*fInterpreter);
@@ -421,5 +426,5 @@ index d36e0bd1..8cfdb0a4 100644
  
     // We are now ready (enough is loaded) to init the list of opaque typedefs.
 -- 
-2.55.0
+2.47.1
 

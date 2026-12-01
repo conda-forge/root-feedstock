@@ -1,7 +1,7 @@
-From a58ade174d33a589a361451aa66570b99bb53296 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Chris Burr <christopher.burr@cern.ch>
 Date: Sun, 29 Nov 2026 11:02:13 +0100
-Subject: [PATCH 1/2] [openui5] Install only the parts ROOT uses
+Subject: [PATCH] [openui5] Install only the parts ROOT uses
 
 Since openui5 is downloaded as the complete runtime instead of the
 trimmed copy that was in the repository, the installed ui5/distribution
@@ -13,6 +13,10 @@ Remove those parts after unpacking, as was done for the bundled copy.
 The libraries to keep and the libraries they depend on are taken from
 the manifest.json of each library, so that upgrading openui5 does not
 require updating a file list. This leaves about 120 MB.
+
+(cherry picked from commit a58ade174d33a589a361451aa66570b99bb53296)
+
+Upstream: https://github.com/root-project/root/pull/24419 (merged)
 ---
  builtins/openui5/CMakeLists.txt    |   3 +-
  builtins/openui5/TrimOpenUI5.cmake | 130 +++++++++++++++++++++++++++++
@@ -20,7 +24,7 @@ require updating a file list. This leaves about 120 MB.
  create mode 100644 builtins/openui5/TrimOpenUI5.cmake
 
 diff --git a/builtins/openui5/CMakeLists.txt b/builtins/openui5/CMakeLists.txt
-index 357eef0639c9..8ccb6f36968f 100644
+index 357eef0639..8ccb6f3696 100644
 --- a/builtins/openui5/CMakeLists.txt
 +++ b/builtins/openui5/CMakeLists.txt
 @@ -8,7 +8,8 @@ ExternalProject_Add(
@@ -35,7 +39,7 @@ index 357eef0639c9..8ccb6f36968f 100644
      TIMEOUT 600
 diff --git a/builtins/openui5/TrimOpenUI5.cmake b/builtins/openui5/TrimOpenUI5.cmake
 new file mode 100644
-index 000000000000..0af965481082
+index 0000000000..0af9654810
 --- /dev/null
 +++ b/builtins/openui5/TrimOpenUI5.cmake
 @@ -0,0 +1,130 @@
@@ -169,90 +173,6 @@ index 000000000000..0af965481082
 +    file(REMOVE "${dir}")
 +  endif()
 +endforeach()
--- 
-2.47.1
-
-
-From a7a5de2a5e47177e938e0758ef57edcbb516beb5 Mon Sep 17 00:00:00 2001
-From: Chris Burr <christopher.burr@cern.ch>
-Date: Sun, 29 Nov 2026 20:18:36 +0100
-Subject: [PATCH 2/2] [openui5] Also remove unused bootstraps and editor modes
-
-The trimmed runtime still contains files that ROOT never loads: the
-bootstrap variants other than sap-ui-core.js (about 20 MB for the
-sap.ui.integration ones alone), the test frameworks, pseudo-locale
-texts, and almost 200 language modes, 48 themes, and many extensions
-of the ACE editor that RBrowser does not use. Removing them leaves
-about 87 MB instead of 120 MB.
-
-This is kept as a separate step because, unlike the libraries, these
-lists cannot be derived from the runtime: the ACE modes have to follow
-the setType() calls in ui5/browser/controller/Browser.controller.js.
----
- builtins/openui5/TrimOpenUI5.cmake | 50 ++++++++++++++++++++++++++++++
- 1 file changed, 50 insertions(+)
-
-diff --git a/builtins/openui5/TrimOpenUI5.cmake b/builtins/openui5/TrimOpenUI5.cmake
-index 0af965481082..d67e4e3cc0e5 100644
---- a/builtins/openui5/TrimOpenUI5.cmake
-+++ b/builtins/openui5/TrimOpenUI5.cmake
-@@ -113,6 +113,56 @@ foreach(f IN LISTS files)
-   endif()
- endforeach()
- 
-+# Remove the bootstrap variants other than sap-ui-core.js, which is the one
-+# JSROOT loads, and the test frameworks
-+file(GLOB bootstraps "${resources}/sap-ui-*.js")
-+foreach(f IN LISTS bootstraps)
-+  get_filename_component(name "${f}" NAME)
-+  if(NOT name STREQUAL "sap-ui-core.js")
-+    file(REMOVE "${f}")
-+  endif()
-+endforeach()
-+file(REMOVE_RECURSE "${resources}/sap/ui/test" "${resources}/sap/ui/qunit")
-+file(GLOB_RECURSE pseudo_locales "${resources}/messagebundle_en_US_sap*.properties")
-+file(REMOVE ${pseudo_locales})
-+
-+# Keep only the ACE editor modes that RBrowser uses (see setType() calls in
-+# ui5/browser/controller/Browser.controller.js), the themes that
-+# sap.ui.codeeditor uses, and the extensions for completion and search
-+set(ace "${resources}/sap/ui/codeeditor/js/ace")
-+set(ace_modes c_cpp css fortran html javascript json latex markdown plain_text python sh xml)
-+set(ace_workers base css html javascript json xml)
-+set(ace_extensions language_tools beautify searchbox)
-+file(GLOB ace_files "${ace}/*.js" "${ace}/snippets/*.js")
-+foreach(f IN LISTS ace_files)
-+  get_filename_component(name "${f}" NAME_WE)
-+  get_filename_component(dir "${f}" DIRECTORY)
-+  if(dir STREQUAL "${ace}/snippets")
-+    set(keep FALSE)
-+    if(name IN_LIST ace_modes)
-+      set(keep TRUE)
-+    endif()
-+  elseif(name STREQUAL "ace")
-+    set(keep TRUE)
-+  elseif(name MATCHES "^(mode|worker|ext|theme)-(.+)$")
-+    set(kind "${CMAKE_MATCH_1}")
-+    set(what "${CMAKE_MATCH_2}")
-+    set(keep FALSE)
-+    if((kind STREQUAL "mode" AND what IN_LIST ace_modes)
-+       OR (kind STREQUAL "worker" AND what IN_LIST ace_workers)
-+       OR (kind STREQUAL "ext" AND what IN_LIST ace_extensions)
-+       OR (kind STREQUAL "theme" AND what MATCHES "^tomorrow"))
-+      set(keep TRUE)
-+    endif()
-+  else()
-+    # keybinding-*.js and anything else at the top level of ace/
-+    set(keep FALSE)
-+  endif()
-+  if(NOT keep)
-+    file(REMOVE "${f}")
-+  endif()
-+endforeach()
-+
- # Remove the directories left empty, deepest first
- file(GLOB_RECURSE entries LIST_DIRECTORIES TRUE "${resources}/*")
- set(dirs)
 -- 
 2.47.1
 

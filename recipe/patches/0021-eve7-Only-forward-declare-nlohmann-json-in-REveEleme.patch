@@ -1,42 +1,32 @@
-From 88e17c5f2fbc7c0a78ab30e46d77b44e354bf4b8 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Chris Burr <christopher.burr@cern.ch>
 Date: Mon, 30 Nov 2026 07:11:13 +0100
-Subject: [PATCH 19/19] [eve7] Only forward-declare nlohmann::json in
- REveElement
+Subject: [PATCH] [eve7] Only forward-declare nlohmann::json in REveElement
 
-REveElement.hxx includes the full nlohmann/json.hpp, although the
-ROOTEve headers only use nlohmann::json by reference. With runtime C++
-modules this embeds all nlohmann headers in ROOTEve.pcm. Header
-contents in a PCM are not checked against the files on disk, so a
-macro that includes a different nlohmann_json version silently gets
-the one ROOT was built with.
-
-Include json_fwd.hpp instead when it is available, as was done before
-836cfac72d8, and fall back to json.hpp for old single-header
-installations. The sources that relied on the transitive include now
-include json.hpp themselves. Code that uses nlohmann::json values after
-including only REve headers must include <nlohmann/json.hpp> as well.
+Upstream: https://github.com/root-project/root/pull/24468
 ---
- graf3d/eve7/inc/ROOT/REveElement.hxx   | 7 +++++++
+ graf3d/eve7/inc/ROOT/REveElement.hxx   | 9 +++++++++
  graf3d/eve7/src/REveGeoOverlaps.cxx    | 2 ++
- graf3d/eve7/src/REveGeoShape.cxx       | 2 ++
+ graf3d/eve7/src/REveGeoShape.cxx       | 1 +
  graf3d/eve7/src/REveProjectionAxis.cxx | 2 ++
  graf3d/eve7/src/REveSMorph.cxx         | 2 ++
- graf3d/eve7/src/REveTrack.cxx          | 2 ++
+ graf3d/eve7/src/REveTrack.cxx          | 1 +
  6 files changed, 17 insertions(+)
 
 diff --git a/graf3d/eve7/inc/ROOT/REveElement.hxx b/graf3d/eve7/inc/ROOT/REveElement.hxx
-index 7a90ff973dc..3c8e1fc77ea 100644
+index 7a90ff973d..9af2d8221a 100644
 --- a/graf3d/eve7/inc/ROOT/REveElement.hxx
 +++ b/graf3d/eve7/inc/ROOT/REveElement.hxx
-@@ -24,7 +24,14 @@
+@@ -24,7 +24,16 @@
  #include <set>
  #include <string>
  
 +// Only declare nlohmann::json here so that the full nlohmann headers do not
-+// end up in the dictionary or in the C++ module; sources that use the type
-+// include <nlohmann/json.hpp> themselves.
-+#if __has_include(<nlohmann/json_fwd.hpp>)
++// end up in the dictionary or in the C++ module. rootcling builds each header
++// of the dictionary as its own submodule, and nlohmann's abi_macros.hpp is
++// pragma-once, so other dictionary headers should not include
++// nlohmann/json.hpp either.
++#if defined(NLOHMANN_JSON_PROVIDES_FWD_HPP) || __has_include(<nlohmann/json_fwd.hpp>)
 +#include <nlohmann/json_fwd.hpp>
 +#else
  #include <nlohmann/json.hpp>
@@ -45,7 +35,7 @@ index 7a90ff973dc..3c8e1fc77ea 100644
  class TGeoMatrix;
  
 diff --git a/graf3d/eve7/src/REveGeoOverlaps.cxx b/graf3d/eve7/src/REveGeoOverlaps.cxx
-index 53df1520743..86081978487 100644
+index 53df152074..8608197848 100644
 --- a/graf3d/eve7/src/REveGeoOverlaps.cxx
 +++ b/graf3d/eve7/src/REveGeoOverlaps.cxx
 @@ -22,6 +22,8 @@
@@ -58,20 +48,19 @@ index 53df1520743..86081978487 100644
  
  namespace {
 diff --git a/graf3d/eve7/src/REveGeoShape.cxx b/graf3d/eve7/src/REveGeoShape.cxx
-index dc6ea746acf..3d42086655d 100644
+index dc6ea746ac..02aba74b77 100644
 --- a/graf3d/eve7/src/REveGeoShape.cxx
 +++ b/graf3d/eve7/src/REveGeoShape.cxx
-@@ -37,6 +37,8 @@
+@@ -37,6 +37,7 @@
  #include "TGeoMatrix.h"
  #include "TVirtualGeoPainter.h"
  
 +#include <nlohmann/json.hpp>
-+
  
  namespace
  {
 diff --git a/graf3d/eve7/src/REveProjectionAxis.cxx b/graf3d/eve7/src/REveProjectionAxis.cxx
-index 2f60e970a3c..f2df82954bb 100644
+index 2f60e970a3..f2df82954b 100644
 --- a/graf3d/eve7/src/REveProjectionAxis.cxx
 +++ b/graf3d/eve7/src/REveProjectionAxis.cxx
 @@ -20,6 +20,8 @@
@@ -84,7 +73,7 @@ index 2f60e970a3c..f2df82954bb 100644
  
  /** \class REveProjectionAxis
 diff --git a/graf3d/eve7/src/REveSMorph.cxx b/graf3d/eve7/src/REveSMorph.cxx
-index a13a50deab6..3996eca1872 100644
+index a13a50deab..3996eca187 100644
 --- a/graf3d/eve7/src/REveSMorph.cxx
 +++ b/graf3d/eve7/src/REveSMorph.cxx
 @@ -15,6 +15,8 @@
@@ -97,15 +86,14 @@ index a13a50deab6..3996eca1872 100644
  
  /** \class REveSMorph
 diff --git a/graf3d/eve7/src/REveTrack.cxx b/graf3d/eve7/src/REveTrack.cxx
-index b2d0b3bc39a..647020dbc89 100644
+index b2d0b3bc39..fef744915f 100644
 --- a/graf3d/eve7/src/REveTrack.cxx
 +++ b/graf3d/eve7/src/REveTrack.cxx
-@@ -24,6 +24,8 @@
+@@ -24,6 +24,7 @@
  #include <algorithm>
  #include <functional>
  
 +#include <nlohmann/json.hpp>
-+
  
  using namespace ROOT::Experimental;
  

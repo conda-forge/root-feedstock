@@ -1,0 +1,290 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Wed, 2 Dec 2026 15:04:10 +0100
+Subject: [PATCH] [cling] Also bundle the macOS SDK's C headers
+
+With bundle_system_headers, macOS only bundled libc++. The libc module
+embeds the C headers of the build's SDK, but every C header outside of
+it is parsed from the SDK at hand, which is the one of the installed
+Xcode or Command Line Tools and practically never the build's. Newer
+SDKs annotate struct msghdr in <sys/socket.h> with __sized_by(), which
+their <sys/cdefs.h> defines, but the libc module carries the build
+SDK's <sys/cdefs.h>, which does not. So with ROOT built against an
+older SDK, <sys/socket.h>, and with it <netinet/in.h>, <arpa/inet.h>
+and <netdb.h>, fail with
+
+  unknown type name 'msg_namelen'
+
+Bundle the SDK's usr/include like the C library directories on Linux:
+the closure of the C, POSIX and libc++ headers, plus
+AvailabilityMacros.h and TargetConditionals.h, and the SDK's own copies
+of the headers that clang or libc++ shadow (<tgmath.h>, <float.h>,
+...), which ROOT's libc.modulemap, mounted onto the bundled directory,
+can refer to. As the SDK is not below the same parent as the toolchain,
+it goes to a directory named after it, e.g.
+etc/cling/sysheaders/MacOSX11.0.sdk/usr/include. The SDK found at run
+time stays in the search path after it, for the frameworks and the
+headers that are not bundled. The real path of the SDK is part of the
+key that decides whether to copy the headers again, as MacOSX.sdk is a
+symbolic link to the current version.
+
+The system header check keeps skipping the headers found in the SDK,
+which are now only the ones that are not bundled; the bundled ones are
+compared like libc++.
+
+Upstream: https://github.com/chrisburr/root/commits/macos-bundle-sdk-headers (follow-up to https://github.com/root-project/root/pull/24471)
+---
+ cmake/modules/RootBuildOptions.cmake        |  2 +-
+ cmake/modules/RootBundleSystemHeaders.cmake | 90 ++++++++++++++++-----
+ core/metacling/src/TCling.cxx               | 13 +--
+ 3 files changed, 81 insertions(+), 24 deletions(-)
+
+diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
+index 56058cbe9f..4e6696a423 100644
+--- a/cmake/modules/RootBuildOptions.cmake
++++ b/cmake/modules/RootBuildOptions.cmake
+@@ -118,7 +118,7 @@ ROOT_BUILD_OPTION(builtin_xrootd OFF "Build XRootD from an automatically downloa
+ ROOT_BUILD_OPTION(builtin_xxhash OFF "Build xxHash from an automatically downloaded source tarball (requires network)")
+ ROOT_BUILD_OPTION(builtin_zlib OFF "Build zlib from an automatically downloaded source tarball (requires network)")
+ ROOT_BUILD_OPTION(builtin_zstd OFF "Build zstd from an automatically downloaded source tarball (requires network)")
+-ROOT_BUILD_OPTION(bundle_system_headers OFF "Bundle the C and C++ standard library headers that the interpreter's modules are built from, and make the interpreter use them instead of the system ones (on macOS libc++ only)")
++ROOT_BUILD_OPTION(bundle_system_headers OFF "Bundle the C and C++ standard library headers that the interpreter's modules are built from, and make the interpreter use them instead of the system ones (not on Windows)")
+ ROOT_BUILD_OPTION(ccache OFF "Enable ccache usage for speeding up builds")
+ ROOT_BUILD_OPTION(cefweb OFF "Enable support for CEF (Chromium Embedded Framework) web-based display")
+ ROOT_BUILD_OPTION(check_connection ON "Fail the configuration step if there is no internet connection, but it's required for the build")
+diff --git a/cmake/modules/RootBundleSystemHeaders.cmake b/cmake/modules/RootBundleSystemHeaders.cmake
+index 407b08d9d3..93b1c0ef07 100644
+--- a/cmake/modules/RootBundleSystemHeaders.cmake
++++ b/cmake/modules/RootBundleSystemHeaders.cmake
+@@ -20,8 +20,9 @@
+ # most systems also hold the headers of unrelated libraries, only the headers that the C++
+ # standard library and the C, POSIX and Linux headers listed below include are copied. The system
+ # directories stay in the interpreter's search path after the bundled ones for everything else.
+-# On macOS only libc++ is copied: the C headers come with the SDK, whose Darwin module the
+-# interpreter uses.
++# On macOS, the C library directory is the SDK's usr/include. It goes to a directory named after
++# the SDK, like MacOSX11.0.sdk/usr/include, while the SDK found at run time keeps providing the
++# frameworks and the headers that are not bundled.
+ #
+ # ROOT_BUNDLE_SYSTEM_HEADERS() sets CLING_BUNDLED_CXX_INCL and CLING_BUNDLED_C_INCL in the parent
+ # scope: the bundled directories, relative to etc/cling, in search order and separated by ':'.
+@@ -53,6 +54,8 @@ set(ROOT_BUNDLED_C_HEADERS
+   sys/random.h sys/sendfile.h sys/signalfd.h sys/statfs.h sys/syscall.h sys/sysinfo.h
+   sys/sysmacros.h sys/timerfd.h sys/ucontext.h sys/user.h sys/vfs.h sys/xattr.h ucontext.h utmp.h
+   values.h
++  # macOS
++  AvailabilityMacros.h TargetConditionals.h
+ )
+ 
+ # Sets OUT to the directories that the compiler command in ARGN searches for `#include <...>` in
+@@ -123,17 +126,23 @@ function(ROOT_BUNDLE_SYSTEM_HEADERS)
+   endforeach()
+ 
+   # Sort the search directories into those of the C++ standard library, those of the C library
+-  # and the others, which are not bundled.
++  # and the others, which are not bundled. On macOS, the C library is the SDK's.
+   _root_sysheaders_search_dirs(dirs ${compiler})
+   set(roles)    # the role of each of dirs: cxx, c or other
+   set(cxx_dirs) # real paths
+   set(c_dirs)   # real paths
++  set(sdk_dir)  # real path
+   foreach(dir IN LISTS dirs)
+     file(REAL_PATH "${dir}" real_dir)
+     set(role other)
+     if(compiler_dir)
+       cmake_path(IS_PREFIX compiler_dir "${real_dir}" in_compiler_dir)
+     endif()
++    set(in_sdk FALSE)
++    if(APPLE AND real_dir MATCHES "^(.*/[^/]+\\.sdk)/")
++      set(in_sdk TRUE)
++      set(sdk_dir "${CMAKE_MATCH_1}")
++    endif()
+     if(real_dir IN_LIST real_extra_dirs)
+       # Headers of other libraries, see above.
+     elseif(real_dir MATCHES "\\+\\+")
+@@ -143,7 +152,7 @@ function(ROOT_BUNDLE_SYSTEM_HEADERS)
+       list(APPEND cxx_dirs "${real_dir}")
+     elseif(compiler_dir AND in_compiler_dir)
+       # The compiler's own headers, see above.
+-    elseif(NOT APPLE)
++    elseif(in_sdk OR NOT APPLE)
+       set(role c)
+       list(APPEND c_dirs "${real_dir}")
+     endif()
+@@ -152,27 +161,40 @@ function(ROOT_BUNDLE_SYSTEM_HEADERS)
+   if(NOT cxx_dirs)
+     message(FATAL_ERROR "bundle_system_headers: cannot find the C++ standard library headers of '${compiler}'")
+   endif()
+-  if(NOT APPLE AND NOT c_dirs)
++  if(NOT c_dirs)
+     message(FATAL_ERROR "bundle_system_headers: cannot find the C library headers of '${compiler}'")
+   endif()
+ 
+   # The bundle mirrors the layout below the closest common ancestor of the parents of the bundled
+   # directories, e.g. it has include/c++/14 and include for /usr/include/c++/14 and /usr/include.
+-  # This keeps their relative positions and shows where each header comes from.
++  # This keeps their relative positions and shows where each header comes from. The macOS SDK is
++  # not below the same parent as the toolchain: its C library directory is put below the SDK's
++  # name instead, which says which SDK it is.
++  if(sdk_dir)
++    set(root_dirs ${cxx_dirs})
++  else()
++    set(root_dirs ${cxx_dirs} ${c_dirs})
++  endif()
+   list(GET cxx_dirs 0 root)
+   cmake_path(GET root PARENT_PATH root)
+-  foreach(dir IN LISTS cxx_dirs c_dirs)
++  foreach(dir IN LISTS root_dirs)
+     cmake_path(IS_PREFIX root "${dir}" inside)
+     while(NOT inside)
+       cmake_path(GET root PARENT_PATH root)
+       cmake_path(IS_PREFIX root "${dir}" inside)
+     endwhile()
+   endforeach()
++  # The C library directories are relative to c_root in the bundle.
++  if(sdk_dir)
++    cmake_path(GET sdk_dir PARENT_PATH c_root)
++  else()
++    set(c_root "${root}")
++  endif()
+ 
+   # Copy the headers again only if the compiler or its directories changed: new copies would
+-  # rebuild all modules.
++  # rebuild all modules. The SDK's real path changes with its version, unlike that of MacOSX.sdk.
+   execute_process(COMMAND ${compiler} --version OUTPUT_VARIABLE compiler_version)
+-  string(SHA256 key "${compiler};${compiler_version};${CMAKE_CXX_STANDARD};${dirs};${ROOT_BUNDLED_C_HEADERS}")
++  string(SHA256 key "${compiler};${compiler_version};${CMAKE_CXX_STANDARD};${dirs};${sdk_dir};${ROOT_BUNDLED_C_HEADERS}")
+   if(IS_DIRECTORY ${dest} AND key STREQUAL "${ROOT_BUNDLED_SYSTEM_HEADERS_KEY}")
+     message(STATUS "Using the bundled system headers in ${dest}")
+     set(CLING_BUNDLED_CXX_INCL "${ROOT_BUNDLED_SYSTEM_HEADERS_CXX_INCL}" PARENT_SCOPE)
+@@ -207,16 +229,17 @@ function(ROOT_BUNDLE_SYSTEM_HEADERS)
+   if(c_dirs)
+     # The preprocessor lists the C library headers that the C++ standard library and the headers
+     # listed above include. It gets the same search path, but with the C library directories
+-    # relative to the root of the bundle, so that their headers come out as relative paths, which
+-    # are where they go in the bundle, whatever symbolic links or '..' the absolute paths contain.
+-    set(scan_flags -std=c++${CMAKE_CXX_STANDARD} -nostdinc -xc++ -M)
++    # relative to c_root, so that their headers come out as relative paths, which are where they
++    # go in the bundle, whatever symbolic links or '..' the absolute paths contain.
++    set(search_flags -nostdinc)
+     foreach(dir role IN ZIP_LISTS dirs roles)
+       if(role STREQUAL "c")
+         file(REAL_PATH "${dir}" dir)
+-        file(RELATIVE_PATH dir "${root}" "${dir}")
++        file(RELATIVE_PATH dir "${c_root}" "${dir}")
+       endif()
+-      list(APPEND scan_flags -isystem "${dir}")
++      list(APPEND search_flags -isystem "${dir}")
+     endforeach()
++    set(scan_flags -std=c++${CMAKE_CXX_STANDARD} ${search_flags} -xc++ -M)
+     list(GET cxx_dirs 0 first_cxx_dir)
+     file(GLOB cxx_headers RELATIVE "${first_cxx_dir}" "${first_cxx_dir}/*")
+     list(FILTER cxx_headers INCLUDE REGEX "^[a-z][a-z0-9_]*(\\.h)?$")
+@@ -226,20 +249,22 @@ function(ROOT_BUNDLE_SYSTEM_HEADERS)
+       string(APPEND scan "#if __has_include(<${header}>)\n#include <${header}>\n#endif\n")
+     endforeach()
+     file(WRITE ${scan_file} "${scan}")
+-    execute_process(COMMAND ${compiler} ${scan_flags} ${scan_file} WORKING_DIRECTORY ${root}
++    execute_process(COMMAND ${compiler} ${scan_flags} ${scan_file} WORKING_DIRECTORY ${c_root}
+                     OUTPUT_VARIABLE deps ERROR_QUIET RESULT_VARIABLE rc)
+     if(NOT rc EQUAL 0)
+       # Some header cannot be included with this compiler, e.g. because it needs a newer C++
+       # standard: scan them one by one, skipping those.
+       set(deps "")
++      set(skipped)
+       foreach(header IN LISTS ROOT_BUNDLED_C_HEADERS cxx_headers)
+         file(WRITE ${scan_file} "#if __has_include(<${header}>)\n#include <${header}>\n#endif\n")
+-        execute_process(COMMAND ${compiler} ${scan_flags} ${scan_file} WORKING_DIRECTORY ${root}
++        execute_process(COMMAND ${compiler} ${scan_flags} ${scan_file} WORKING_DIRECTORY ${c_root}
+                         OUTPUT_VARIABLE header_deps ERROR_QUIET RESULT_VARIABLE rc)
+         if(rc EQUAL 0)
+           string(APPEND deps "\n${header_deps}")
+         else()
+           message(STATUS "bundle_system_headers: skipping <${header}>, which cannot be included")
++          list(APPEND skipped "${header}")
+         endif()
+       endforeach()
+     endif()
+@@ -248,17 +273,46 @@ function(ROOT_BUNDLE_SYSTEM_HEADERS)
+     string(REPLACE "\\\n" " " deps "${deps}")
+     separate_arguments(deps UNIX_COMMAND "${deps}")
+     list(REMOVE_DUPLICATES deps)
++    if(sdk_dir)
++      # The SDK has its own copies of some headers of clang's resource directory or of libc++,
++      # which shadow them (<tgmath.h>, <float.h>, ...). ROOT's libc.modulemap, which is mounted
++      # onto the bundled directory, can refer to them: bundle them too, with what they include.
++      set(headers ${ROOT_BUNDLED_C_HEADERS})
++      if(skipped)
++        list(REMOVE_ITEM headers ${skipped})
++      endif()
++      foreach(header IN LISTS headers)
++        foreach(dir IN LISTS c_dirs)
++          file(RELATIVE_PATH rel "${c_root}" "${dir}/${header}")
++          if(EXISTS "${dir}/${header}" AND NOT rel IN_LIST deps)
++            file(WRITE ${scan_file} "#include \"${dir}/${header}\"\n")
++            execute_process(COMMAND ${compiler} ${search_flags} -xc -M ${scan_file}
++                            WORKING_DIRECTORY ${c_root}
++                            OUTPUT_VARIABLE header_deps ERROR_QUIET RESULT_VARIABLE rc)
++            if(rc EQUAL 0)
++              string(REGEX REPLACE "[^ \n]*\\.o:" " " header_deps "${header_deps}")
++              string(REPLACE "\\\n" " " header_deps "${header_deps}")
++              separate_arguments(header_deps UNIX_COMMAND "${header_deps}")
++              list(APPEND deps "${rel}" ${header_deps})
++            else()
++              message(STATUS "bundle_system_headers: skipping ${dir}/${header}, which cannot be included")
++            endif()
++          endif()
++        endforeach()
++      endforeach()
++      list(REMOVE_DUPLICATES deps)
++    endif()
+     # The absolute paths are the scanned file and the headers of the other directories.
+     # COPY_FILE copies the content of symbolic links, which might point outside of the directory.
+     foreach(header IN LISTS deps)
+       if(NOT IS_ABSOLUTE "${header}")
+         get_filename_component(header_dir "${dest}/${header}" DIRECTORY)
+         file(MAKE_DIRECTORY "${header_dir}")
+-        file(COPY_FILE "${root}/${header}" "${dest}/${header}")
++        file(COPY_FILE "${c_root}/${header}" "${dest}/${header}")
+       endif()
+     endforeach()
+     foreach(dir IN LISTS c_dirs)
+-      file(RELATIVE_PATH rel "${root}" "${dir}")
++      file(RELATIVE_PATH rel "${c_root}" "${dir}")
+       if(IS_DIRECTORY "${dest}/${rel}")
+         list(APPEND c_incl "${dest_name}/${rel}")
+       endif()
+diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
+index 0cd8a99dab..9a94b4c8ba 100644
+--- a/core/metacling/src/TCling.cxx
++++ b/core/metacling/src/TCling.cxx
+@@ -1452,10 +1452,12 @@ std::string GetDefinedValue(llvm::StringRef Contents, llvm::StringRef Macro)
+ /// often keep their size from one release to the next. Comparing the content
+ /// of all headers takes about 10 ms, so it is only done on request.
+ ///
+-/// On macOS the headers of the SDK (the sysroot) are not compared: the SDK is
+-/// the one of the Xcode or Command Line Tools installation at hand, which ROOT
+-/// neither ships nor can require, so it differs from the one of the build for
+-/// practically everybody. Only libc++ and clang's own headers are compared.
++/// On macOS the headers found in the SDK (the sysroot) are not compared: the
++/// SDK is the one of the Xcode or Command Line Tools installation at hand,
++/// which ROOT neither ships nor can require, so it differs from the one of the
++/// build for practically everybody. Only the headers that ROOT ships are
++/// compared: libc++, clang's own and, with bundle_system_headers, the bundled
++/// C headers of the SDK.
+ ///
+ /// `Root.CheckSystemHeaders` in .rootrc, or the environment variable
+ /// ROOT_CHECK_SYSTEM_HEADERS, set to 0 (or no) disables the check, and 2 also
+@@ -1576,7 +1578,8 @@ static void CheckSystemHeaders(cling::Interpreter &clingInterp)
+ #ifdef R__MACOSX
+          // The SDK comes from the Xcode or Command Line Tools installation at
+          // hand, not with ROOT, and is practically never the one of the build.
+-         // Only check the headers that ROOT can guarantee (libc++, clang's).
++         // Only check the headers that ROOT ships (libc++, clang's and the
++         // bundled C headers of the SDK, which are outside of the sysroot).
+          if (buildDirs[bestDir].fInSysroot)
+             continue;
+ #endif
+-- 
+2.47.1
+
