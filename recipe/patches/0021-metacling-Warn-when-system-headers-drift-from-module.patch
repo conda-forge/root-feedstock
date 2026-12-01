@@ -1,4 +1,4 @@
-From 79007be9257ca2f8363dc07b25385a8a49daf826 Mon Sep 17 00:00:00 2001
+From 574519e0d9cefa1da3742ed83cad67821210a048 Mon Sep 17 00:00:00 2001
 From: Chris Burr <christopher.burr@cern.ch>
 Date: Mon, 30 Nov 2026 08:34:54 +0100
 Subject: [PATCH 21/21] [metacling] Warn when system headers drift from modules
@@ -22,17 +22,23 @@ versions, as these often keep their size from one release to the next.
 If any header differs, issue a single warning with the count, two
 examples and the libstdc++ and glibc versions of the build and on disk.
 
+On macOS the headers of the SDK are not compared. The SDK is the one of
+the Xcode or Command Line Tools installation at hand, which ROOT neither
+ships nor can require, so it differs from the one of the build for
+practically every user. Only libc++ and clang's own headers, which ROOT
+can guarantee, are compared there.
+
 Root.CheckSystemHeaders in .rootrc, or the environment variable
 ROOT_CHECK_SYSTEM_HEADERS, set to 0 disables the check, and set to 2
 compares the content of all headers, which takes about 10 ms more.
 ---
  config/rootrc.in                    |   6 +
  core/dictgen/src/rootcling_impl.cxx |   4 +
- core/metacling/src/TCling.cxx       | 296 ++++++++++++++++++++++++++++
- 3 files changed, 306 insertions(+)
+ core/metacling/src/TCling.cxx       | 316 ++++++++++++++++++++++++++++
+ 3 files changed, 326 insertions(+)
 
 diff --git a/config/rootrc.in b/config/rootrc.in
-index b4d92a1a7ce..a6c19d60b4e 100644
+index b4d92a1a..a6c19d60 100644
 --- a/config/rootrc.in
 +++ b/config/rootrc.in
 @@ -345,6 +345,12 @@ Rint.History:            $(HOME)/.root_hist
@@ -49,7 +55,7 @@ index b4d92a1a7ce..a6c19d60b4e 100644
  # ACLiC customization.
  # ACLiC.Linkdef specifies the suffix that will be added to the script name to
 diff --git a/core/dictgen/src/rootcling_impl.cxx b/core/dictgen/src/rootcling_impl.cxx
-index a764985b190..2bdcc5f4d3c 100644
+index a764985b..2bdcc5f4 100644
 --- a/core/dictgen/src/rootcling_impl.cxx
 +++ b/core/dictgen/src/rootcling_impl.cxx
 @@ -4129,6 +4129,10 @@ int RootClingMain(int argc,
@@ -64,7 +70,7 @@ index a764985b190..2bdcc5f4d3c 100644
     clingArgs.push_back("-main-file-name");
     clingArgs.push_back("-Xclang");
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index d36e0bd1a5f..2607d7fc6e1 100644
+index d36e0bd1..322d09b6 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
 @@ -102,6 +102,7 @@ clang/LLVM technology.
@@ -83,7 +89,7 @@ index d36e0bd1a5f..2607d7fc6e1 100644
  
  #include <algorithm>
  #include <iostream>
-@@ -1337,6 +1339,298 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
+@@ -1337,6 +1339,318 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
                         )CODE");
  }
  
@@ -127,11 +133,12 @@ index d36e0bd1a5f..2607d7fc6e1 100644
 +}
 +
 +/// A directory of the header search path, with its group (-I, -cxx-isystem,
-+/// ...) and its position within the group.
++/// ...), its position within the group and whether it is inside the sysroot.
 +struct SearchDir {
 +   std::string fPath;
 +   clang::frontend::IncludeDirGroup fGroup;
 +   unsigned fIndexInGroup;
++   bool fInSysroot;
 +};
 +
 +/// Returns the system directories (-isystem, -cxx-isystem, ...) that clang
@@ -141,6 +148,7 @@ index d36e0bd1a5f..2607d7fc6e1 100644
 +{
 +   using namespace clang::frontend;
 +   const bool hasSysroot = !Sysroot.empty() && Sysroot != "/";
++   const std::string NormalizedSysroot = hasSysroot ? NormalizedPath(Sysroot) : std::string();
 +   std::vector<SearchDir> dirs;
 +   std::map<IncludeDirGroup, unsigned> counts;
 +   for (const auto &Entry : Entries) {
@@ -149,7 +157,13 @@ index d36e0bd1a5f..2607d7fc6e1 100644
 +      std::string Path = Entry.Path;
 +      if (hasSysroot && !Entry.IgnoreSysRoot && llvm::sys::path::is_absolute(Path))
 +         Path = Sysroot.str() + Path;
-+      dirs.push_back({NormalizedPath(Path), Entry.Group, counts[Entry.Group]++});
++      Path = NormalizedPath(Path);
++      // The driver passes the directories of the sysroot with the sysroot
++      // already prepended (and IgnoreSysRoot set), so look at the final path.
++      const bool inSysroot = hasSysroot && llvm::StringRef(Path).starts_with(NormalizedSysroot) &&
++                             (Path.size() == NormalizedSysroot.size() ||
++                              llvm::sys::path::is_separator(Path[NormalizedSysroot.size()]));
++      dirs.push_back({Path, Entry.Group, counts[Entry.Group]++, inSysroot});
 +   }
 +   return dirs;
 +}
@@ -191,6 +205,11 @@ index d36e0bd1a5f..2607d7fc6e1 100644
 +/// hash of it, for the headers that define the version of the library, which
 +/// often keep their size from one release to the next. Comparing the content
 +/// of all headers takes about 10 ms, so it is only done on request.
++///
++/// On macOS the headers of the SDK (the sysroot) are not compared: the SDK is
++/// the one of the Xcode or Command Line Tools installation at hand, which ROOT
++/// neither ships nor can require, so it differs from the one of the build for
++/// practically everybody. Only libc++ and clang's own headers are compared.
 +///
 +/// `Root.CheckSystemHeaders` in .rootrc, or the environment variable
 +/// ROOT_CHECK_SYSTEM_HEADERS, set to 0 (or no) disables the check, and 2 also
@@ -307,6 +326,13 @@ index d36e0bd1a5f..2607d7fc6e1 100644
 +         // that ROOT mounts from etc/cling.
 +         if (bestDir == buildDirs.size())
 +            continue;
++#ifdef R__MACOSX
++         // The SDK comes from the Xcode or Command Line Tools installation at
++         // hand, not with ROOT, and is practically never the one of the build.
++         // Only check the headers that ROOT can guarantee (libc++, clang's).
++         if (buildDirs[bestDir].fInSysroot)
++            continue;
++#endif
 +         inputs.push_back({i, Name.substr(bestLen + 1), bestDir});
 +      }
 +      for (const Input &In : inputs) {
@@ -382,7 +408,7 @@ index d36e0bd1a5f..2607d7fc6e1 100644
  static void RegisterPreIncludedHeaders(cling::Interpreter &clingInterp)
  {
     std::string PreIncludes;
-@@ -1621,6 +1915,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
+@@ -1621,6 +1935,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
     fMetaProcessor = std::make_unique<cling::MetaProcessor>(*fInterpreter, fMPOuts);
  
     RegisterCxxModules(*fInterpreter);
@@ -392,5 +418,5 @@ index d36e0bd1a5f..2607d7fc6e1 100644
  
     // We are now ready (enough is loaded) to init the list of opaque typedefs.
 -- 
-2.47.1
+2.55.0
 

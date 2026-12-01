@@ -324,6 +324,12 @@ outputs:
             - test_pyroot.py
             - test_roofit_multiprocess.py
         script:
+          # Unlike root_base's, this environment activates the compiler, which
+          # on macOS selects a newer SDK than the build's: clang's builtin
+          # headers must still resolve (patch 0011) and the SDK must not be
+          # reported as drifted (patch 0021)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; ! grep -q 'were built from differ from the ones found' startup.log"
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
           - if: python < unsupported_numba_pyversion

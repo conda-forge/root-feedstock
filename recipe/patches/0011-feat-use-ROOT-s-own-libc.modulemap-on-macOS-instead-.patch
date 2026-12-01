@@ -1,4 +1,4 @@
-From 11641727e21e50ef83bd86598305c9bfbac583d5 Mon Sep 17 00:00:00 2001
+From 6932743e707c5788cd6412384a1c81bf8d9fe936 Mon Sep 17 00:00:00 2001
 From: Chris Burr <christopher.burr@cern.ch>
 Date: Fri, 27 Feb 2026 11:02:33 +0100
 Subject: [PATCH] feat: use ROOT's own libc.modulemap on macOS instead of SDK's
@@ -15,13 +15,20 @@ reducing fragility across SDK versions.
 - Stop loading SDK's module.modulemap; add libc.modulemap overlay
 - Load libc module instead of Darwin on all non-Windows platforms
 - Clean up libc.pcm instead of Darwin.pcm on macOS
+- Always treat clang's builtin headers as part of the system modules
+  (-fbuiltin-headers-in-system-modules). libc.modulemap lists builtin
+  headers such as stdarg.h, which only resolve in that mode, and the
+  driver enables it only for SDKs older than macOS 15. Without it, the
+  modules built with an older SDK are used in the other mode with a newer
+  one, and any module built at run time that includes <stdint.h> fails
+  with "header 'stdarg.h' not found".
 ---
  core/clingutils/CMakeLists.txt                |  4 +-
  core/dictgen/src/rootcling_impl.cxx           |  4 --
  core/metacling/src/TCling.cxx                 |  4 --
  .../cling/include/cling/libc.modulemap        | 44 +++++++++++++++++++
- .../cling/lib/Interpreter/CIFactory.cpp       |  9 ++--
- 5 files changed, 50 insertions(+), 15 deletions(-)
+ .../cling/lib/Interpreter/CIFactory.cpp       | 19 +++++---
+ 5 files changed, 60 insertions(+), 15 deletions(-)
 
 diff --git a/core/clingutils/CMakeLists.txt b/core/clingutils/CMakeLists.txt
 index f6b5756d..0c3f3d01 100644
@@ -133,7 +140,7 @@ index 9137a428..1207b902 100644
 +  }
  }
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index c89c356a..c8e552f4 100644
+index 3a7ce86b..6eba0ff1 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
 @@ -795,11 +795,6 @@ namespace {
@@ -159,5 +166,23 @@ index c89c356a..c8e552f4 100644
      if (Triple.isMacOSX()) {
        maybeAppendOverlayEntry(stdIncLoc.str(), "std_darwin.modulemap",
                                clingIncLoc.str().str(), MOverlay,
+@@ -1471,6 +1470,16 @@ namespace {
+       // a lot of work as it needs fixing rootcling. See RE-0003.
+       argvCompile.push_back("-Xclang");
+       argvCompile.push_back("-fno-validate-pch");
++#ifdef __APPLE__
++      // ROOT's libc.modulemap lists clang's builtin headers, like stdarg.h, in
++      // the libc module, which only resolves if builtin headers belong to the
++      // system modules. The driver turns that on only for SDKs older than
++      // macOS 15, so without this the modules built with an older SDK are
++      // used in another mode with a newer one, and building any module that
++      // includes <stdint.h> then fails with "header 'stdarg.h' not found".
++      argvCompile.push_back("-Xclang");
++      argvCompile.push_back("-fbuiltin-headers-in-system-modules");
++#endif
+     }
+ 
+     if (!COpts.Language) {
 -- 
-2.39.5
+2.55.0
+
