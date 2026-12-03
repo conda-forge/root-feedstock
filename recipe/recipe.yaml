@@ -375,6 +375,25 @@ outputs:
           - "root -b -l -q -x \"${PREFIX}/tutorials/analysis/tree/run_h1analysis.C\""
           - root -l -b -q -x test.cpp++
           - "jupyter-kernelspec list | grep ' root '"
+      # ROOT's own post-install test project, as run by root-ci.yml: builds
+      # against the installed ROOT with CMake and with root-config, and runs
+      # hsimple, PyROOT and ACLiC from Python
+      - files:
+          source:
+            - root-source/test/PostInstall/
+            - root-source/tutorials/hsimple.C
+        requirements:
+          run:
+            - cmake
+            - ninja
+        script:
+          # On Linux the compilers are installed but not activated and there is
+          # no system compiler: use ROOT's own. macOS uses the system's clang.
+          - if: linux
+            then: cmake -S root-source/test/PostInstall -B post-install -G Ninja -DCMAKE_PREFIX_PATH="${PREFIX}" -DCMAKE_C_COMPILER="$(root-config --cc)" -DCMAKE_CXX_COMPILER="$(root-config --cxx)"
+            else: cmake -S root-source/test/PostInstall -B post-install -G Ninja -DCMAKE_PREFIX_PATH="${PREFIX}"
+          - cmake --build post-install
+          - ctest --test-dir post-install --output-on-failure
 
   - package:
       name: root-tutorials
