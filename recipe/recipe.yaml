@@ -34,7 +34,6 @@ source:
     target_directory: root-source
     patches:
       - patches/0001-disable-cling-sysroot-at-runtime.patch
-      - patches/0002-Set-LLVM_REQUIRES_EH-for-Cling.patch
       - if: build_platform != target_platform
         then:
           - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
@@ -46,8 +45,6 @@ source:
       - patches/0009-Try-relative-libstdc-include-directories.patch
       - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
       - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
-      - patches/0012-fix-Set-default-visibility-on-dictionary-targets-for.patch
-      - patches/0013-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
       - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
       # Backports of changes proposed upstream (each patch names its PR); drop each
       # once it is in a release. 0011 is root-project/root#24470.
@@ -59,7 +56,7 @@ source:
       - patches/0020-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
       # root-project/root#24468: keep nlohmann_json's headers out of ROOTEve.pcm
       - patches/0021-eve7-Only-forward-declare-nlohmann-json-in-REveEleme.patch
-      # root-project/root#24432: let clad use a native clad-tblgen when cross-compiling
+      # root-project/root#24432 (merged): let clad use a native clad-tblgen when cross-compiling
       - patches/0022-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
       # root-project/root#24471: bundle the C/C++ standard library headers the
       # modules are built from, and warn when the system headers found at
@@ -189,6 +186,8 @@ outputs:
         - ${{ stdlib("c") }}
         - cfitsio
         - davix
+        - libcurl
+        - libjpeg-turbo
         - fftw
         - freetype
         - ftgl
@@ -296,34 +295,43 @@ outputs:
             then:
               - test -d "${PREFIX}/etc/cling/sysheaders"
               - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <sys/socket.h>\\n#include <netinet/in.h>\\n#include <poll.h>')\""
-          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; ! grep -q 'were built from differ from the ones found' startup.log"
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
           - if: not (osx and arm64) and build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
 
     about:
-      # root_base also ships the C/C++ standard library headers its C++ modules
-      # are built from (patch 0023): libstdc++, glibc and Linux kernel headers on
-      # Linux; libc++ and the C headers of the macOS SDK (APSL, BSD and others)
-      # on macOS.
-      license: ${{ "LGPL-2.1-only AND GPL-3.0-or-later WITH GCC-exception-3.1 AND LGPL-2.1-or-later AND GPL-2.0-only WITH Linux-syscall-note" if linux else "LGPL-2.1-only AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC" }}
+      # Besides ROOT itself (LGPL-2.1-or-later), root_base contains clad
+      # (LGPL-3.0), civetweb, JSROOT and RenderCore (MIT), font atlases
+      # rendered from the Liberation fonts (OFL-1.1), LLVM/Clang, statically linked,
+      # and clang's resource headers (Apache-2.0 WITH LLVM-exception), and the
+      # C/C++ standard library headers its C++ modules are built from (patch
+      # 0023): libstdc++, glibc and Linux kernel headers on Linux; libc++ and
+      # the C headers of the macOS SDK on macOS.
+      license: ${{ "LGPL-2.1-or-later AND LGPL-3.0-only AND MIT AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause" if linux else "LGPL-2.1-or-later AND LGPL-3.0-only AND MIT AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC AND CMU-Mach" }}
       license_file:
         - root-source/LICENSE
+        - root-source/LGPL2_1.txt
+        - licenses/LGPL-3.0-only.txt
+        - licenses/GPL-3.0-or-later.txt
+        - licenses/MIT.txt
+        - licenses/OFL-1.1.txt
+        - licenses/Apache-2.0.txt
+        - licenses/LLVM-exception.txt
+        - licenses/BSD-3-Clause.txt
         - if: linux
           then:
-            - licenses/GPL-3.0-or-later.txt
             - licenses/GCC-exception-3.1.txt
+            - licenses/BSL-1.0.txt
             - licenses/LGPL-2.1-or-later.txt
             - licenses/GPL-2.0-only.txt
             - licenses/Linux-syscall-note.txt
         - if: osx
           then:
-            - licenses/Apache-2.0.txt
-            - licenses/LLVM-exception.txt
             - licenses/APSL-2.0.txt
             - licenses/BSD-4-Clause-UC.txt
-            - licenses/BSD-3-Clause.txt
             - licenses/BSD-2-Clause.txt
             - licenses/ISC.txt
+            - licenses/CMU-Mach.txt
 
   - package:
       name: root
@@ -365,7 +373,7 @@ outputs:
           # be reported as drifted (patch 0024)
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
           - python test_system_headers.py
-          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; ! grep -q 'were built from differ from the ones found' startup.log"
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
           - if: python < unsupported_numba_pyversion
@@ -387,8 +395,8 @@ outputs:
             - cmake
             - ninja
         script:
-          # On Linux the compilers are installed but not activated and there is
-          # no system compiler: use ROOT's own. macOS uses the system's clang.
+          # On Linux the compilers are installed but not activated, so CMake
+          # would not find them: use ROOT's own. On macOS CMake finds clang++.
           - if: linux
             then: cmake -S root-source/test/PostInstall -B post-install -G Ninja -DCMAKE_PREFIX_PATH="${PREFIX}" -DCMAKE_C_COMPILER="$(root-config --cc)" -DCMAKE_CXX_COMPILER="$(root-config --cxx)"
             else: cmake -S root-source/test/PostInstall -B post-install -G Ninja -DCMAKE_PREFIX_PATH="${PREFIX}"
@@ -460,10 +468,17 @@ outputs:
               - ui5/distribution/resources/**/*-dbg.js
               - ui5/distribution/resources/**/*.map
     about:
-      license: Apache-2.0
+      # OpenUI5 itself, and the third-party components in THIRDPARTY.txt that
+      # survive the trimming (KLayJS, EPL-1.0, does not; JSON in JS is in the
+      # public domain)
+      license: Apache-2.0 AND MIT AND BSD-3-Clause AND ISC AND Unicode-3.0
       license_file:
         - openui5-LICENSE.txt
         - openui5-THIRDPARTY.txt
+        - licenses/MIT.txt
+        - licenses/BSD-3-Clause.txt
+        - licenses/ISC.txt
+        - licenses/Unicode-3.0.txt
       summary: The parts of the OpenUI5 runtime that ROOT's web-based GUIs use
       homepage: https://openui5.org/
       repository: https://github.com/UI5/openui5
@@ -490,8 +505,10 @@ outputs:
           - exit 0
 
 about:
-  license: LGPL-2.1-only
-  license_file: root-source/LICENSE
+  license: LGPL-2.1-or-later
+  license_file:
+    - root-source/LICENSE
+    - root-source/LGPL2_1.txt
   summary: |
     ROOT is a unified software package for the storage, processing, and analysis of scientific data: from its
     acquisition to the final visualization in form of highly customizable, publication-ready plots. It is reliable,

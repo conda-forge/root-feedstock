@@ -147,6 +147,20 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
 
     declare -a CMAKE_PLATFORM_FLAGS_BUILD
 
+    # The build machine's sysroot, used by everything built for the build machine
+    CONDA_BUILD_SYSROOT_BUILD=$CONDA_BUILD_SYSROOT
+
+    if [[ "${target_platform}" == osx* ]]; then
+        CMAKE_PLATFORM_FLAGS_BUILD+=("-DLLVM_CMAKE_PATH=${Clang_DIR_BUILD}/lib/cmake")
+        clang_version_split=(${clang_version//./ })
+        CMAKE_PLATFORM_FLAGS_BUILD+=("-DCLANG_RESOURCE_DIR_VERSION=${clang_version_split[0]}")
+    elif [[ "${target_platform}" == linux* ]]; then
+        CONDA_BUILD_SYSROOT_BUILD="${BUILD_PREFIX}/${BUILD}/sysroot"
+    else
+        echo "Unsupported cross-compilation target"
+        exit 1
+    fi
+
     # clad generates sources with its own clad-tblgen, which must run on the
     # build machine. Build it from clad's standalone utils/clad-tblgen project
     # against the build machine's LLVM and pass it on (patch 0022).
@@ -185,19 +199,6 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
     CMAKE_PLATFORM_FLAGS_BUILD+=("-DCMAKE_MODULE_LINKER_FLAGS=$(echo $LDFLAGS | sed s@$PREFIX@$BUILD_PREFIX@g)")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-DCMAKE_SHARED_LINKER_FLAGS=$(echo $LDFLAGS | sed s@$PREFIX@$BUILD_PREFIX@g)")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-Druntime_cxxmodules=OFF")
-
-    CONDA_BUILD_SYSROOT_BUILD=$CONDA_BUILD_SYSROOT
-
-    if [[ "${target_platform}" == osx* ]]; then
-        CMAKE_PLATFORM_FLAGS_BUILD+=("-DLLVM_CMAKE_PATH=${Clang_DIR_BUILD}/lib/cmake")
-        clang_version_split=(${clang_version//./ })
-        CMAKE_PLATFORM_FLAGS_BUILD+=("-DCLANG_RESOURCE_DIR_VERSION=${clang_version_split[0]}")
-    elif [[ "${target_platform}" == linux* ]]; then
-        CONDA_BUILD_SYSROOT_BUILD="${BUILD_PREFIX}/${BUILD}/sysroot"
-    else
-        echo "Unsupported cross-compilation target"
-        exit 1
-    fi
 
     if [[ "${target_platform}" == "linux-ppc64le" ]]; then
         mv "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h"{,.orig}
@@ -276,6 +277,7 @@ CMAKE_PLATFORM_FLAGS+=("-Dcudnn=OFF")
 
 # Enable other specific features
 CMAKE_PLATFORM_FLAGS+=("-Dasimage=ON")
+CMAKE_PLATFORM_FLAGS+=("-Dcurl=ON")
 CMAKE_PLATFORM_FLAGS+=("-Ddataframe=ON")
 CMAKE_PLATFORM_FLAGS+=("-Ddavix=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dfftw3=ON")
@@ -386,6 +388,17 @@ fi
 # Install without building: in cross builds the target-platform rootcling has
 # been restored above and must not be run, which a rebuild could trigger.
 cmake --install .
+
+if [[ "${target_platform}" == "linux-ppc64le" ]]; then
+    # Undo the wordsize.h hack above, also in the bundled copy of the sysroot's
+    # headers (patch 0023). C++ modules are off in cross builds, so no module
+    # records the hacked version.
+    mv "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h"{.orig,}
+    bundled_wordsize="$(find "${PREFIX}/etc/cling/sysheaders" -path '*/usr/include/bits/wordsize.h')"
+    if [[ -n "${bundled_wordsize}" ]]; then
+        cp "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h" "${bundled_wordsize}"
+    fi
+fi
 
 
 # Remove thisroot.*
