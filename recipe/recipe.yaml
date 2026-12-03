@@ -65,6 +65,17 @@ source:
       - patches/0023-cling-Optionally-bundle-the-system-headers.patch
       - patches/0024-metacling-Warn-when-system-headers-drift-from-module.patch
       - patches/0025-cling-Also-bundle-the-macOS-SDK-s-C-headers.patch
+      # Link and initialise only the LLVM targets in ROOT_CLING_TARGET (Native)
+      # rather than every backend of conda-forge's LLVM: libCling 206 -> 119 MB
+      - patches/0026-cling-Initialize-only-the-LLVM-targets-cling-links-a.patch
+      - patches/0027-cppinterop-Leave-LLVM-target-initialization-to-cling.patch
+      - patches/0028-cmake-Restrict-the-targets-of-an-external-LLVM-to-RO.patch
+      # Export only cling's and TCling's entry points from libCling on macOS
+      # too (on Linux it already uses a version script), so that LLVM's symbols
+      # cannot clash with another LLVM in the process (e.g. numba's), and check
+      # it in the post-install test project
+      - patches/0029-core-Restrict-the-symbols-exported-by-libCling-on-ma.patch
+      - patches/0030-test-Check-that-the-installed-libCling-exports-no-LL.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,

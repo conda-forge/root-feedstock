@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Thu, 3 Dec 2026 21:01:15 +0100
+Subject: [PATCH] [core] Restrict the symbols exported by libCling on macOS too
+
+libCling links LLVM and Clang statically. On Linux a version script
+limits its exports to the interpreter entry points, the TCling/TROOT
+callbacks and the cling runtime, but on macOS nothing restricted them:
+with an external LLVM built with default visibility, libCling exported
+tens of thousands of llvm:: and clang:: symbols, and even with the
+builtin LLVM compiled with hidden visibility, template instantiations
+and inline functions from the LLVM headers used in ROOT's code leaked
+(about 25k symbols). These can clash with other copies of LLVM in the
+same process, e.g. through weak symbol coalescing in dyld.
+
+Keep the list of exported symbols in CMake and generate from it both the
+Linux version script and an ld64 -exported_symbols_list, so that both
+platforms export the same set regardless of how LLVM was compiled.
+
+Also export const member functions of the cling namespace (_ZNK5cling*),
+which the Linux script missed: interpreted code calling for instance
+cling::Value::dump() failed on Linux with an unresolved symbol, while it
+worked on macOS.
+
+Upstream: chrisburr/root branch cling-export-list (to be proposed to root-project/root)
+---
+ core/metacling/src/CMakeLists.txt  | 54 ++++++++++++++++++++++++------
+ core/metacling/src/libCling.script | 14 --------
+ 2 files changed, 44 insertions(+), 24 deletions(-)
+ delete mode 100644 core/metacling/src/libCling.script
+
+diff --git a/core/metacling/src/CMakeLists.txt b/core/metacling/src/CMakeLists.txt
+index 0c984408c3..34f7c3d84a 100644
+--- a/core/metacling/src/CMakeLists.txt
++++ b/core/metacling/src/CMakeLists.txt
+@@ -271,18 +271,52 @@ if(MSVC)
+   set_property(TARGET Cling APPEND_STRING PROPERTY LINK_FLAGS "${cling_link_str} ${CLAD_LIBS}")
+ endif()
+ 
+-if(NOT APPLE AND NOT MSVC)
++# Symbols exported from libCling on Linux and macOS; everything else, in
++# particular the LLVM and Clang code linked statically into libCling, stays
++# internal. This prevents clashes with other copies of LLVM loaded in the same
++# process (e.g. by Julia, numba or Mesa), see
++# https://github.com/JuliaHEP/ROOT.jl/issues/17#issuecomment-882719292 and
++# https://github.com/root-project/root/issues/19889.
++# The list is independent of how interpreter/ or an external LLVM was compiled.
++# Names are given as in ELF (Itanium mangling) and may contain `*` wildcards;
++# the leading underscore of Mach-O symbol names is added below.
++set(cling_exported_symbols
++  # Looked up with dlsym() by TROOT::InitInterpreter().
++  CreateInterpreter
++  DestroyInterpreter
++  # Callbacks into TCling and TROOT; also used by rootcling.
++  TCling__*
++  TROOT__*
++  ROOT_rootcling_Driver
++  _Z26TCling__TEST_isInvalidDeclP11ClassInfo_t
++  # The cling runtime, called from JITted code (including const member
++  # functions, e.g. of cling::Value).
++  _ZN5cling*
++  _ZNK5cling*
++  cling_runtime_internal_throwIfInvalidPointer
++  # Entry point of the CppInterOp dispatch table, looked up with dlsym().
++  CppGetProcAddress
++)
++
++if(APPLE)
++  # ld64 hides every global symbol that does not match the list.
++  set(cling_exports_file ${CMAKE_CURRENT_BINARY_DIR}/libCling.exports)
++  list(TRANSFORM cling_exported_symbols PREPEND "_" OUTPUT_VARIABLE cling_exports_content)
++  list(JOIN cling_exports_content "\n" cling_exports_content)
++  file(CONFIGURE OUTPUT ${cling_exports_file} CONTENT "${cling_exports_content}\n" @ONLY)
++  target_link_options(Cling PRIVATE "LINKER:-exported_symbols_list,${cling_exports_file}")
++  set_target_properties(Cling PROPERTIES LINK_DEPENDS ${cling_exports_file})
++elseif(NOT MSVC)
+   # Require the linker to resolve the symbol internally and prevent
+-  # conflicts when linked with another software using also LLVM like in
+-  # the problem reported for Julia in
+-  # https://github.com/JuliaHEP/ROOT.jl/issues/17#issuecomment-882719292
+-  # and by ALICE in https://github.com/root-project/root/issues/19889
+-  # Only needed for Linux: Mac uses linker namespaces and  Windows explicit export/import
++  # conflicts when linked with another software using also LLVM.
++  # Only needed for Linux: Mac uses two-level namespaces and Windows explicit export/import
+   target_link_libraries(Cling PRIVATE -Wl,-Bsymbolic)
+-  # We compile with -fvisibility=hidden in interpreter/, but some symbols of
+-  # instantiated templates remain. Use a version script to hide them.
+-  target_link_libraries(Cling PRIVATE -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/libCling.script)
+-  set_target_properties(Cling PROPERTIES LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/libCling.script)
++  set(cling_exports_file ${CMAKE_CURRENT_BINARY_DIR}/libCling.script)
++  list(JOIN cling_exported_symbols ";\n    " cling_exports_content)
++  file(CONFIGURE OUTPUT ${cling_exports_file}
++       CONTENT "{\n  global:\n    ${cling_exports_content};\n  local:\n    *;\n};\n" @ONLY)
++  target_link_libraries(Cling PRIVATE -Wl,--version-script=${cling_exports_file})
++  set_target_properties(Cling PROPERTIES LINK_DEPENDS ${cling_exports_file})
+   # After inlining and hiding symbols, some of them are not referenced anymore
+   # and can be collected by the linker, reducing the library size.
+   target_link_libraries(Cling PRIVATE -Wl,--gc-sections)
+diff --git a/core/metacling/src/libCling.script b/core/metacling/src/libCling.script
+deleted file mode 100644
+index cc6160a9b2..0000000000
+--- a/core/metacling/src/libCling.script
++++ /dev/null
+@@ -1,14 +0,0 @@
+-{
+-  global:
+-    CreateInterpreter;
+-    DestroyInterpreter;
+-    TCling__*;
+-    _Z26TCling__TEST_isInvalidDeclP11ClassInfo_t;
+-    TROOT__*;
+-    ROOT_rootcling_Driver;
+-    _ZN5cling*;
+-    cling_runtime_internal_throwIfInvalidPointer;
+-    CppGetProcAddress;
+-  local:
+-    *;
+-};
+-- 
+2.47.1
+
