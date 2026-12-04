@@ -389,10 +389,10 @@ index 0000000000..4589e6c8ff
 +   return failures;
 +}
 diff --git a/interpreter/CMakeLists.txt b/interpreter/CMakeLists.txt
-index 9fee9395d9..2936ecccd7 100644
+index 8f6b06bd51..9f99a9c2e9 100644
 --- a/interpreter/CMakeLists.txt
 +++ b/interpreter/CMakeLists.txt
-@@ -474,6 +474,17 @@ if (builtin_cling)
+@@ -472,6 +472,17 @@ if (builtin_cling)
      string(APPEND CMAKE_CXX_FLAGS " -fPIC")
      string(APPEND CMAKE_C_FLAGS " -fPIC")
    endif(LLVM_ENABLE_PIC AND NOT MSVC)
@@ -410,7 +410,7 @@ index 9fee9395d9..2936ecccd7 100644
    # Avoid cling being installed under ROOTSYS/include.
    set(CLING_ROOT_BUILD ON)
    # ROOT only consumes the cling libraries (see CLING_LIBRARIES); skip the
-@@ -496,6 +507,9 @@ if (builtin_cling)
+@@ -494,6 +505,9 @@ if (builtin_cling)
      endif()
    endif()
  else()
@@ -421,7 +421,7 @@ index 9fee9395d9..2936ecccd7 100644
    find_package(Cling REQUIRED CONFIG PATHS ${Cling_DIR} "${Cling_DIR}/lib/cmake/cling" "${Cling_DIR}/cmake" NO_DEFAULT_PATH)
    find_package(Clang REQUIRED CONFIG PATHS ${Cling_DIR} "${Cling_DIR}/lib/cmake/clang" "${Cling_DIR}/cmake" NO_DEFAULT_PATH)
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index 785dbbaa0b..7a8f8331ee 100644
+index 617c833142..1a582f7ef6 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
 @@ -51,6 +51,7 @@
@@ -432,12 +432,10 @@ index 785dbbaa0b..7a8f8331ee 100644
  #include <cstdio>
  #include <cstdlib>
  #include <ctime>
-@@ -237,6 +238,36 @@ namespace {
-   }
+@@ -199,6 +200,36 @@ namespace {
  
+ #endif
  
-+#endif
-+
 +#if defined(CLING_BUNDLED_CXX_INCL) || defined(CLING_BUNDLED_C_INCL)
 +  ///\brief Resolves the ':'-separated directories \p RelPaths of standard
 +  /// library headers that were bundled with the interpreter at build time,
@@ -466,10 +464,12 @@ index 785dbbaa0b..7a8f8331ee 100644
 +    }
 +    return !Dirs.empty();
 +  }
- #endif
- 
++#endif
++
    static std::string getResourceDir(const char* llvmdir) {
-@@ -345,6 +376,26 @@ namespace {
+     if (!llvmdir) {
+       // FIXME: The first arg really does need to be argv[0] on FreeBSD.
+@@ -305,6 +336,26 @@ namespace {
  
          SmallString<2048> buffer;
  
@@ -496,7 +496,7 @@ index 785dbbaa0b..7a8f8331ee 100644
    #ifdef _LIBCPP_VERSION
          // Try to use a version of clang that is located next to cling
          // in case cling was built with a new/custom libc++
-@@ -353,7 +404,7 @@ namespace {
+@@ -313,7 +364,7 @@ namespace {
          llvm::sys::path::append(buffer, "clang");
          clang.assign(&buffer[0], buffer.size());
  
@@ -505,7 +505,7 @@ index 785dbbaa0b..7a8f8331ee 100644
            if (!opts.StdLib) {
    #if defined(_LIBCPP_VERSION)
              clang.append(" -stdlib=libc++");
-@@ -487,6 +538,38 @@ namespace {
+@@ -435,6 +486,38 @@ namespace {
      }
    }
  
@@ -544,7 +544,7 @@ index 785dbbaa0b..7a8f8331ee 100644
    static void SetClingCustomLangOpts(LangOptions& Opts,
                                       const CompilerOptions& CompilerOpts) {
      Opts.EmitAllDecls = 0; // Otherwise if PCH attached will codegen all decls.
-@@ -1621,6 +1704,11 @@ namespace {
+@@ -1552,6 +1635,11 @@ namespace {
      // But in general we'll happily go on.
      Diags->Reset();
  

@@ -19,7 +19,7 @@ Upstream: chrisburr/root branch cling-native-targets (to be proposed to root-pro
  create mode 100644 interpreter/cling/lib/Interpreter/cling-targets.h.in
 
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index 7a8f8331ee..f0928fba50 100644
+index 1a582f7ef6..b5f8ba5c76 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
 @@ -9,6 +9,7 @@
@@ -30,7 +30,7 @@ index 7a8f8331ee..f0928fba50 100644
  
  #include "cling/Interpreter/CIFactory.h"
  #include "cling/Interpreter/InvocationOptions.h"
-@@ -1468,11 +1469,20 @@ namespace {
+@@ -1416,11 +1417,20 @@ namespace {
      if (COpts.Verbose)
        cling::log() << "cling version " << ClingStringify(CLING_VERSION) << '\n';
  

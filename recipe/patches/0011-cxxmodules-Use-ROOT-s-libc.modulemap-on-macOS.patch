@@ -165,10 +165,10 @@ index 9137a4283a..1207b90233 100644
 +  }
  }
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index 3a7ce86bea..6eba0ff158 100644
+index fecd1c746d..617c833142 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-@@ -795,11 +795,6 @@ namespace {
+@@ -743,11 +743,6 @@ namespace {
        llvm::SmallString<512> clingModuleMap(clingIncLoc);
        llvm::sys::path::append(clingModuleMap, "module.modulemap");
        ModuleMapFiles.push_back(clingModuleMap.str().str());
@@ -180,7 +180,7 @@ index 3a7ce86bea..6eba0ff158 100644
      }
  
      std::string MOverlay;
-@@ -824,6 +819,10 @@ namespace {
+@@ -772,6 +767,10 @@ namespace {
                              /*RegisterModuleMap=*/ true,
                              /*AllowModulemapOverride=*/ false);
  #elif __APPLE__
@@ -191,7 +191,7 @@ index 3a7ce86bea..6eba0ff158 100644
      if (Triple.isMacOSX()) {
        maybeAppendOverlayEntry(stdIncLoc.str(), "std_darwin.modulemap",
                                clingIncLoc.str().str(), MOverlay,
-@@ -1471,6 +1470,16 @@ namespace {
+@@ -1419,6 +1418,16 @@ namespace {
        // a lot of work as it needs fixing rootcling. See RE-0003.
        argvCompile.push_back("-Xclang");
        argvCompile.push_back("-fno-validate-pch");

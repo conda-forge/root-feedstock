@@ -16,7 +16,7 @@ Upstream: chrisburr/root branch cling-native-targets (to be proposed to root-pro
  1 file changed, 33 insertions(+), 3 deletions(-)
 
 diff --git a/interpreter/CMakeLists.txt b/interpreter/CMakeLists.txt
-index 2936ecccd7..6ebf40c8a3 100644
+index 9f99a9c2e9..e130070ff2 100644
 --- a/interpreter/CMakeLists.txt
 +++ b/interpreter/CMakeLists.txt
 @@ -90,9 +90,13 @@ set(LLVM_ENABLE_THREADS OFF CACHE BOOL "")
@@ -36,7 +36,7 @@ index 2936ecccd7..6ebf40c8a3 100644
  endif()
  
  if(MSVC)
-@@ -434,6 +438,32 @@ else()
+@@ -432,6 +436,32 @@ else()
    set(CLANG_INCLUDE_DIRS ${CLANG_INCLUDE_DIRS} PARENT_SCOPE)
  endif()
  

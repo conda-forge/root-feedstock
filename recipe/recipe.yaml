@@ -42,10 +42,8 @@ source:
           - patches/0004-Avoid-linking-TPython-against-libPython.patch
           - patches/0007-Disable-libcxx-availability-in-rootcling.patch
           - patches/0008-Disable-libcxx-availability-in-makepch.patch
-      - patches/0009-Try-relative-libstdc-include-directories.patch
       - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
       - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
-      - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
       # Backports of changes proposed upstream (each patch names its PR); drop each
       # once it is in a release. 0011 is root-project/root#24470.
       # root-project/root#24419 (merged): install only the parts of openui5 ROOT uses
@@ -54,8 +52,6 @@ source:
       - patches/0019-openui5-Test-that-referenced-openui5-modules-exist.patch
       # root-project/root#24451 (merged): keep Pythia8's headers out of the C++ modules
       - patches/0020-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
-      # root-project/root#24468: keep nlohmann_json's headers out of ROOTEve.pcm
-      - patches/0021-eve7-Only-forward-declare-nlohmann-json-in-REveEleme.patch
       # root-project/root#24432 (merged): let clad use a native clad-tblgen when cross-compiling
       - patches/0022-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
       # root-project/root#24471: bundle the C/C++ standard library headers the
