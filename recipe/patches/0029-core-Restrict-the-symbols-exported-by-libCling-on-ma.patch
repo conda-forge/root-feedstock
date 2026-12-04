@@ -22,7 +22,7 @@ which the Linux script missed: interpreted code calling for instance
 cling::Value::dump() failed on Linux with an unresolved symbol, while it
 worked on macOS.
 
-Upstream: chrisburr/root branch cling-export-list (to be proposed to root-project/root)
+Upstream: https://github.com/root-project/root/pull/24496
 ---
  core/metacling/src/CMakeLists.txt  | 54 ++++++++++++++++++++++++------
  core/metacling/src/libCling.script | 14 --------

@@ -134,7 +134,6 @@ fi
 # Cross compilation options
 if [[ "${target_platform}" != "${build_platform}" ]]; then
     CMAKE_PLATFORM_FLAGS+=("-Dfound_urandom=ON")
-    CMAKE_PLATFORM_FLAGS+=("-DTARGET_ARCHITECTURE=generic")  # for Vc
     # FIXME: This is a hack...
     CMAKE_PLATFORM_FLAGS+=("-Druntime_cxxmodules=OFF")
     # The rootcling binaries built for the target are swapped for build-machine
@@ -268,8 +267,6 @@ CMAKE_PLATFORM_FLAGS+=("-DCMAKE_INSTALL_PYTHONDIR=${SP_DIR}")
 CMAKE_PLATFORM_FLAGS+=("-Dpyroot=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dtmva-pymva=ON")
 
-# Disable the R bindings, should be made standalong like PyROOT
-
 # TMVA, the GPU part should be made standalone like PyROOT
 CMAKE_PLATFORM_FLAGS+=("-Dtmva=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dtmva-cpu=ON")
@@ -302,8 +299,6 @@ CMAKE_PLATFORM_FLAGS+=("-Dvdt=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dwebgui=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dxml=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dxrootd=ON")
-
-# On by default but disabled
 
 # Disable other specific features
 CMAKE_PLATFORM_FLAGS+=("-Darrow=OFF")

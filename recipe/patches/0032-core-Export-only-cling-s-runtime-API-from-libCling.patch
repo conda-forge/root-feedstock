@@ -11,7 +11,7 @@ and on macOS ROOT's own objects contain hidden copies of many inline
 cling functions: this takes the warnings when linking libCling from about
 a thousand to the handful of hidden copies of exported templates.
 
-Upstream: chrisburr/root branch cling-export-list (to be proposed to root-project/root)
+Upstream: https://github.com/root-project/root/pull/24496
 ---
  core/metacling/src/CMakeLists.txt | 13 +++++++++----
  1 file changed, 9 insertions(+), 4 deletions(-)

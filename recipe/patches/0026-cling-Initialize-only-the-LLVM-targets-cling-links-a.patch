@@ -9,7 +9,7 @@ CIFactory instead of llvm::InitializeAll*(), which reference every backend of
 the LLVM. The CUDA device compiler checks CLING_HAS_NVPTX_TARGET instead of
 LLVM_HAS_NVPTX_TARGET, so it is only enabled when NVPTX is linked.
 
-Upstream: chrisburr/root branch cling-native-targets (to be proposed to root-project/root)
+Upstream: https://github.com/root-project/root/pull/24495
 ---
  .../cling/lib/Interpreter/CIFactory.cpp       | 20 +++++++++---
  .../cling/lib/Interpreter/CMakeLists.txt      | 31 +++++++++++++++++++

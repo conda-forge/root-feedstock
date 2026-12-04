@@ -11,7 +11,7 @@ by libCling (nm -D on Linux, nm -gU on macOS), demangles them and fails
 if any of them belongs to llvm:: or clang::, so that a change to the
 export list or the build flags cannot silently undo this.
 
-Upstream: chrisburr/root branch cling-export-list (to be proposed to root-project/root)
+Upstream: https://github.com/root-project/root/pull/24496
 ---
  test/PostInstall/CMakeLists.txt               | 16 ++++
  test/PostInstall/check-libCling-exports.cmake | 82 +++++++++++++++++++

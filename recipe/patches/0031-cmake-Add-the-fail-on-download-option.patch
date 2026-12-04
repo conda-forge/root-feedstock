@@ -14,7 +14,7 @@ missing or has the wrong hash, with the URLs. The FetchContent users
 This tells packagers who provide the archives themselves when a new ROOT
 version needs a new archive, instead of downloading it silently.
 
-Upstream: chrisburr/root branch no-downloads (to be proposed to root-project/root)
+Upstream: https://github.com/root-project/root/pull/24493 (an earlier version; the PR now builds on https://github.com/root-project/root/pull/24453)
 ---
  CMakeLists.txt                              |  3 +
  cmake/modules/RootBuildOptions.cmake        |  5 +-

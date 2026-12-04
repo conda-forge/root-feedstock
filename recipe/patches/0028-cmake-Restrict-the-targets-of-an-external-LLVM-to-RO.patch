@@ -10,7 +10,7 @@ LLVM, so libCling linked every backend. Intersect it with ROOT_CLING_TARGET
 users set ROOT_CLING_TARGET, e.g. -DROOT_CLING_TARGET=all. Builtin LLVM is
 unchanged.
 
-Upstream: chrisburr/root branch cling-native-targets (to be proposed to root-project/root)
+Upstream: https://github.com/root-project/root/pull/24495
 ---
  interpreter/CMakeLists.txt | 36 +++++++++++++++++++++++++++++++++---
  1 file changed, 33 insertions(+), 3 deletions(-)

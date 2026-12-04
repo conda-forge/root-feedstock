@@ -64,7 +64,7 @@ source:
       # Link and initialise only the LLVM targets in ROOT_CLING_TARGET (Native)
       # rather than every backend of conda-forge's LLVM: libCling 206 -> 119 MB
       - patches/0026-cling-Initialize-only-the-LLVM-targets-cling-links-a.patch
-      - patches/0027-cppinterop-Leave-LLVM-target-initialization-to-cling.patch
+      - patches/0027-cppinterop-Initialize-only-the-LLVM-targets-CppInter.patch
       - patches/0028-cmake-Restrict-the-targets-of-an-external-LLVM-to-RO.patch
       # Export only cling's and TCling's entry points from libCling on macOS
       # too (on Linux it already uses a version script), so that LLVM's symbols
@@ -126,7 +126,8 @@ outputs:
       prefix_detection:
         ignore:
           - lib/*.pcm
-          - if: aarch64
+          # The only PCH is in cross builds, where runtime C++ modules are off
+          - if: build_platform != target_platform
             then: etc/allDict.cxx.pch
       files:
         include:
@@ -150,6 +151,11 @@ outputs:
       ignore_run_exports:
         by_name:
           - libllvm${{ (clang_version | split('.'))[0] }}
+          # Nothing in root_base links libomp, and gtest is only for the
+          # optional ROOT_CONDA_RUN_GTESTS build
+          - llvm-openmp
+          - _openmp_mutex
+          - gtest
       build:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
@@ -302,27 +308,34 @@ outputs:
           # Headers outside the std module must match the ones it was built
           # from (patch 0023), and no drift warning is expected (patch 0024)
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <latch>\\n#include <barrier>\\n#include <print>')\""
+          - test -d "${PREFIX}/etc/cling/sysheaders"
           - if: linux
             then:
-              - test -d "${PREFIX}/etc/cling/sysheaders"
               - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <sys/socket.h>\\n#include <netinet/in.h>\\n#include <poll.h>')\""
           - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
-          - if: not (osx and arm64) and build_platform == target_platform
+          - if: build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
 
     about:
-      # Besides ROOT itself (LGPL-2.1-or-later), root_base contains clad
-      # (LGPL-3.0), civetweb, JSROOT and RenderCore (MIT), font atlases
-      # rendered from the Liberation fonts (OFL-1.1), LLVM/Clang, statically linked,
+      # Besides ROOT itself (LGPL-2.1-or-later), root_base contains MathMore
+      # (GPL-2.0-or-later), clad (LGPL-3.0), civetweb, JSROOT and RenderCore
+      # (MIT), d3 (ISC), the GNU FreeFont (GPL-3.0-or-later WITH
+      # Font-exception-2.0), TeX Gyre (GUST Font License), Droid (Apache-2.0),
+      # STIX and Liberation fonts and atlases rendered from them (OFL-1.1),
+      # LLVM/Clang, statically linked,
       # and clang's resource headers (Apache-2.0 WITH LLVM-exception), and the
       # C/C++ standard library headers its C++ modules are built from (patch
       # 0023): libstdc++, glibc and Linux kernel headers on Linux; libc++ and
       # the C headers of the macOS SDK on macOS.
-      license: ${{ "LGPL-2.1-or-later AND LGPL-3.0-only AND MIT AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause" if linux else "LGPL-2.1-or-later AND LGPL-3.0-only AND MIT AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC AND CMU-Mach" }}
+      license: ${{ "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause" if linux else "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC AND CMU-Mach" }}
       license_file:
         - root-source/LICENSE
         - root-source/LGPL2_1.txt
+        - licenses/GPL-2.0-or-later.txt
         - licenses/LGPL-3.0-only.txt
+        - licenses/Font-exception-2.0.txt
+        - root-source/fonts/MANIFEST-TeX-Gyre-Heros.txt
+        - licenses/ISC.txt
         - licenses/GPL-3.0-or-later.txt
         - licenses/MIT.txt
         - licenses/OFL-1.1.txt
@@ -341,7 +354,6 @@ outputs:
             - licenses/APSL-2.0.txt
             - licenses/BSD-4-Clause-UC.txt
             - licenses/BSD-2-Clause.txt
-            - licenses/ISC.txt
             - licenses/CMU-Mach.txt
 
   - package:
@@ -401,6 +413,7 @@ outputs:
           source:
             - root-source/test/PostInstall/
             - root-source/tutorials/hsimple.C
+            - root-source/builtins/openui5/CheckOpenUI5.cmake
         requirements:
           run:
             - cmake
@@ -413,6 +426,9 @@ outputs:
             else: cmake -S root-source/test/PostInstall -B post-install -G Ninja -DCMAKE_PREFIX_PATH="${PREFIX}"
           - cmake --build post-install
           - ctest --test-dir post-install --output-on-failure
+          # Every openui5 module ROOT's web GUIs reference survived the trimming
+          # of root-openui5 (patch 0019)
+          - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -DUI5_DIR="${PREFIX}/ui5" -DJSROOT_DIR="${PREFIX}/js/modules" -P root-source/builtins/openui5/CheckOpenUI5.cmake
 
   - package:
       name: root-tutorials
@@ -442,6 +458,14 @@ outputs:
             not_exists:
               - tutorials/hsimple.root
     about:
+      # A few tutorials are GPL-3.0-or-later (analysis/unfold/testUnfold*.C),
+      # and the bootstrap copy of the web GUI tutorials is MIT
+      license: LGPL-2.1-or-later AND GPL-3.0-or-later AND MIT
+      license_file:
+        - root-source/LICENSE
+        - root-source/LGPL2_1.txt
+        - licenses/GPL-3.0-or-later.txt
+        - licenses/MIT.txt
       summary: Tutorials for the ROOT data analysis framework
 
   - package:
