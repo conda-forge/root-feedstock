@@ -322,12 +322,13 @@ outputs:
       # (MIT), d3 (ISC), the GNU FreeFont (GPL-3.0-or-later WITH
       # Font-exception-2.0), TeX Gyre (GUST Font License), Droid (Apache-2.0),
       # STIX and Liberation fonts and atlases rendered from them (OFL-1.1),
+      # Microsoft's core fonts (under their EULA, fonts/LICENSE),
       # LLVM/Clang, statically linked,
       # and clang's resource headers (Apache-2.0 WITH LLVM-exception), and the
       # C/C++ standard library headers its C++ modules are built from (patch
       # 0023): libstdc++, glibc and Linux kernel headers on Linux; libc++ and
       # the C headers of the macOS SDK on macOS.
-      license: ${{ "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause" if linux else "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC AND CMU-Mach" }}
+      license: ${{ "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause" if linux else "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC AND CMU-Mach" }}
       license_file:
         - root-source/LICENSE
         - root-source/LGPL2_1.txt
@@ -335,6 +336,7 @@ outputs:
         - licenses/LGPL-3.0-only.txt
         - licenses/Font-exception-2.0.txt
         - root-source/fonts/MANIFEST-TeX-Gyre-Heros.txt
+        - root-source/fonts/LICENSE
         - licenses/ISC.txt
         - licenses/GPL-3.0-or-later.txt
         - licenses/MIT.txt
