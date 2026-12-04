@@ -33,7 +33,6 @@ source:
     sha256: 4eb3b685b606c8b33b9524af1f46d3291a6ab925162e148adc10833d109924cb
     target_directory: root-source
     patches:
-      - patches/0001-disable-cling-sysroot-at-runtime.patch
       - if: build_platform != target_platform
         then:
           - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
