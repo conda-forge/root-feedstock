@@ -4,87 +4,29 @@ Date: Fri, 4 Dec 2026 07:02:36 +0100
 Subject: [PATCH] [core] Add ROOT_CLING_EXTRA_ARGS for arguments of rootcling
  and TCling
 
-The interpreter does not see the flags that ROOT is compiled with, so a
-preprocessor definition in CMAKE_CXX_FLAGS that changes what the headers
-of the standard library declare makes cling parse those headers
-differently from the compiler. Packagers then have to patch the
-arguments of the interpreter in several places. conda-forge, for
-example, builds ROOT on macOS for a deployment target (11.0) older than
-the libc++ it ships (23.x), with -D_LIBCPP_DISABLE_AVAILABILITY in
-CXXFLAGS so that libc++ does not mark features newer than the
-deployment target as unavailable. It patches -D_LIBCPP_DISABLE_AVAILABILITY
-into the rootcling command of ROOT_GENERATE_DICTIONARY, into makepch.py
-and into the arguments of TCling, and adds -faligned-allocation to the
-latter: the interpreter takes its deployment target from
-MACOSX_DEPLOYMENT_TARGET or else from the host triple of LLVM
-(x86_64-apple-darwin13.4.0 there, i.e. macOS 10.9), and before 10.13
-clang treats aligned allocation as unavailable and does not define
-__cpp_aligned_new, so libc++ allocates over-aligned types with the
-plain operator new, unlike ROOT's compiled code.
+The interpreter does not see the flags ROOT is compiled with, so e.g.
+-D_LIBCPP_DISABLE_AVAILABILITY in CMAKE_CXX_FLAGS makes the compiler and
+cling see different declarations in the standard library headers. As the
+C++ modules are not validated against the interpreter's arguments,
+rootcling and TCling must also agree.
 
-The arguments have to be the same when rootcling generates the
-dictionaries, the C++ modules and the PCH and when TCling runs: the
-interpreter does not validate the PCMs and the PCH against its
-arguments, so a difference silently gives declarations that do not
-match. Add a CMake variable, ROOT_CLING_EXTRA_ARGS, whose arguments
-both rootcling and TCling pass to the interpreter. With it, conda-forge
-can pass -D_LIBCPP_DISABLE_AVAILABILITY together with
--mmacosx-version-min=<deployment target>, which gives the interpreter
-the deployment target of the build instead of working around one of
-its consequences with -faligned-allocation.
-
-The arguments are compiled into rootcling (and rootcling_stage1) and
-libCling through a generated header, ginclude/clingExtraArgs.h, rather
-than added to the command lines in CMake:
-
-* every invocation of rootcling gets them, including the PCH generation
-  of makepch.py, ACLiC, and ROOT_GENERATE_DICTIONARY in projects built
-  against an installed ROOT, which all match the libCling they run
-  with;
-* the dictionaries of the ROOT build, stage 1 and 2, and the PCH depend
-  on the header, which configure_file rewrites only when the value
-  changes. Depending on rootcling is not enough: the dictionaries
-  depend on a stamp that is written once, not on the executable, so
-  that rebuilding rootcling does not regenerate them. Regenerating
-  G__Core also rebuilds the modules that rootcling_stage1 builds
-  implicitly (std.pcm, libc.pcm, _Builtin_*.pcm, ...);
-* each argument is passed on as it is, without shell splitting, and
-  rootcling adds them after checking its arguments for mistyped
-  rootcling options, so arguments such as --target= are accepted as in
-  TCling;
-* they act as defaults in both: rootcling puts them right after the
-  name of the executable, before its command-line arguments, and TCling
-  before EXTRA_CLING_ARGS, so that both can override them. rootcling
-  does not store them in the payloads of the dictionaries.
-
-The variable is empty by default, in which case the commands of the
-build are unchanged and only gain the dependency on the header. The
-TClingExtraArgs test checks that the macros that the variable defines
-or undefines are seen by TCling and by rootcling, and that an argument
-of rootcling overrides them; it is skipped when the variable has no -D
-or -U.
-
-Forwarding the definitions of CMAKE_CXX_FLAGS automatically was not
-done: not every definition there is meant for the interpreter, and the
-libc++ configuration macros differ between releases, so an allow-list
-would need maintenance. Deriving the deployment target of the
-interpreter from CMAKE_OSX_DEPLOYMENT_TARGET would change the
-behaviour of every macOS build and is left to the packager, through
-this variable.
+The arguments of ROOT_CLING_EXTRA_ARGS are compiled into rootcling and
+libCling, so that dictionaries, C++ modules, the PCH and the runtime
+interpreter all get the same ones, as defaults that rootcling's
+command-line arguments and EXTRA_CLING_ARGS can override. Changing the
+variable regenerates the dictionaries.
 
 Upstream: chrisburr/root branch interpreter-extra-flags (to be proposed to root-project/root)
 ---
  CMakeLists.txt                               |   1 +
- cmake/modules/RootBuildOptions.cmake         |   9 ++
- cmake/modules/RootConfiguration.cmake        |  10 ++
- cmake/modules/RootMacros.cmake               |   9 ++
- config/clingExtraArgs.in                     |   9 ++
- core/dictgen/src/rootcling_impl.cxx          |  15 +++
- core/metacling/src/TCling.cxx                |   9 ++
+ cmake/modules/RootBuildOptions.cmake         |   6 +
+ cmake/modules/RootConfiguration.cmake        |  17 +++
+ cmake/modules/RootMacros.cmake               |   7 ++
+ core/dictgen/src/rootcling_impl.cxx          |   8 ++
+ core/metacling/src/TCling.cxx                |   7 ++
  core/metacling/test/CMakeLists.txt           |   5 +
  core/metacling/test/TClingExtraArgsTests.cxx | 111 +++++++++++++++++++
- 9 files changed, 178 insertions(+)
- create mode 100644 config/clingExtraArgs.in
+ 8 files changed, 162 insertions(+)
  create mode 100644 core/metacling/test/TClingExtraArgsTests.cxx
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
@@ -100,19 +42,16 @@ index 30d3174489..d586e9e861 100644
        ${CMAKE_SOURCE_DIR}/etc/dictpch/makepch.py
    )
 diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
-index 4e6696a423..1a67ba3288 100644
+index 4e6696a423..c467aec83e 100644
 --- a/cmake/modules/RootBuildOptions.cmake
 +++ b/cmake/modules/RootBuildOptions.cmake
-@@ -205,6 +205,15 @@ option(_wheel_build "ROOT is being packaged as a wheel, do not install .dist-inf
+@@ -205,6 +205,12 @@ option(_wheel_build "ROOT is being packaged as a wheel, do not install .dist-inf
  
  set(gcctoolchain "" CACHE PATH "Set path to GCC toolchain used to build llvm/clang")
  
-+# Arguments that the interpreter is given both when rootcling generates the
-+# dictionaries, C++ modules and the PCH and when TCling starts at runtime, so
-+# that the two parse headers in the same way. Typically, these are definitions
-+# from CMAKE_CXX_FLAGS that change what the headers of the standard library
-+# declare, e.g. -D_LIBCPP_DISABLE_AVAILABILITY when ROOT is built with a libc++
-+# that is newer than the one of the macOS deployment target.
++# Arguments for the interpreter, both in rootcling and in TCling at runtime, e.g.
++# -D_LIBCPP_DISABLE_AVAILABILITY when libc++ is newer than the macOS deployment
++# target.
 +set(ROOT_CLING_EXTRA_ARGS "" CACHE STRING
 +    "Semicolon-separated list of arguments that rootcling and the runtime interpreter pass to cling")
 +
@@ -120,37 +59,42 @@ index 4e6696a423..1a67ba3288 100644
  # into ROOT_DOWNLOAD_DIR: it is passed as DOWNLOAD_DIR to the ExternalProject_Add
  # call of each archive builtin. An archive that is already there, named as on
 diff --git a/cmake/modules/RootConfiguration.cmake b/cmake/modules/RootConfiguration.cmake
-index 263e792aa5..9f4fcc1d10 100644
+index 263e792aa5..313fc0cf9f 100644
 --- a/cmake/modules/RootConfiguration.cmake
 +++ b/cmake/modules/RootConfiguration.cmake
-@@ -584,6 +584,16 @@ configure_file(${CMAKE_SOURCE_DIR}/config/rootrc.in ${CMAKE_BINARY_DIR}/etc/syst
+@@ -584,6 +584,23 @@ configure_file(${CMAKE_SOURCE_DIR}/config/rootrc.in ${CMAKE_BINARY_DIR}/etc/syst
  # file used in TROOT.cxx, not need in include/ dir and not need to install
  configure_file(${CMAKE_SOURCE_DIR}/config/RConfigOptions.in ginclude/RConfigOptions.h NEWLINE_STYLE UNIX)
  
-+# ROOT_CLING_EXTRA_ARGS as initializers of an array of C strings, used by
-+# rootcling and TCling; not needed in the include/ dir and not installed.
++# ROOT_CLING_EXTRA_ARGS as C string literals for rootcling and TCling.
 +set(clingextraargs)
 +foreach(arg IN LISTS ROOT_CLING_EXTRA_ARGS)
 +  string(REPLACE "\\" "\\\\" arg "${arg}")
 +  string(REPLACE "\"" "\\\"" arg "${arg}")
 +  string(APPEND clingextraargs "\"${arg}\", ")
 +endforeach()
-+configure_file(${CMAKE_SOURCE_DIR}/config/clingExtraArgs.in ginclude/clingExtraArgs.h @ONLY NEWLINE_STYLE UNIX)
++file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/ginclude/clingExtraArgs.h CONTENT
++"#ifndef ROOT_clingExtraArgs
++#define ROOT_clingExtraArgs
++
++// ROOT_CLING_EXTRA_ARGS, as string literals each followed by a comma.
++#define R__CLING_EXTRA_ARGS @clingextraargs@
++
++#endif
++" @ONLY NEWLINE_STYLE UNIX)
 +
  configure_file(${CMAKE_SOURCE_DIR}/config/mimes.unix.in ${CMAKE_BINARY_DIR}/etc/root.mimes NEWLINE_STYLE UNIX)
  # We need to have class.rules during configuration time to avoid silent error during generation of dictionary:
  # Error in <TClass::ReadRules()>: Cannot find rules
 diff --git a/cmake/modules/RootMacros.cmake b/cmake/modules/RootMacros.cmake
-index 153673bc37..0852e4fb3a 100644
+index 153673bc37..3d08e68159 100644
 --- a/cmake/modules/RootMacros.cmake
 +++ b/cmake/modules/RootMacros.cmake
-@@ -828,6 +828,14 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
+@@ -828,6 +828,12 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
          ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${dictionary_target}.dir/compiler_depend.internal)
    endif()
  
-+  # rootcling of the ROOT build has ROOT_CLING_EXTRA_ARGS compiled in, but the
-+  # dictionaries do not depend on its contents (see ROOTCLINGDEP above), so
-+  # depend on the header that holds them: it is rewritten only when they change.
++  # Regenerate ROOT's dictionaries when ROOT_CLING_EXTRA_ARGS changes.
 +  set(cling_extra_args_dependency)
 +  if(CMAKE_PROJECT_NAME STREQUAL ROOT)
 +    set(cling_extra_args_dependency ${CMAKE_BINARY_DIR}/ginclude/clingExtraArgs.h)
@@ -159,7 +103,7 @@ index 153673bc37..0852e4fb3a 100644
    #---call rootcling------------------------------------------
    add_custom_command(
      OUTPUT ${dictionary}.cxx ${pcm_name} ${rootmap_name} ${cpp_module_file}
-@@ -851,6 +859,7 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
+@@ -851,6 +857,7 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
              ${MODULE_LIB_DEPENDENCY} ${ARG_EXTRA_DEPENDENCIES}
              ${runtime_cxxmodule_dependencies}
              ${cxx_std_stamp}
@@ -167,23 +111,8 @@ index 153673bc37..0852e4fb3a 100644
      COMMAND_EXPAND_LISTS
    )
  
-diff --git a/config/clingExtraArgs.in b/config/clingExtraArgs.in
-new file mode 100644
-index 0000000000..df4343f3f9
---- /dev/null
-+++ b/config/clingExtraArgs.in
-@@ -0,0 +1,9 @@
-+#ifndef ROOT_clingExtraArgs
-+#define ROOT_clingExtraArgs
-+
-+// Arguments that rootcling and TCling pass to the interpreter in addition to
-+// their own, as string literals each followed by a comma. They are taken from
-+// the CMake variable ROOT_CLING_EXTRA_ARGS when ROOT is configured.
-+#define R__CLING_EXTRA_ARGS @clingextraargs@
-+
-+#endif
 diff --git a/core/dictgen/src/rootcling_impl.cxx b/core/dictgen/src/rootcling_impl.cxx
-index 2bdcc5f4d3..9e9720a1a0 100644
+index 2bdcc5f4d3..57687902b1 100644
 --- a/core/dictgen/src/rootcling_impl.cxx
 +++ b/core/dictgen/src/rootcling_impl.cxx
 @@ -12,6 +12,7 @@
@@ -202,26 +131,19 @@ index 2bdcc5f4d3..9e9720a1a0 100644
  
  
  #ifdef _WIN32
-@@ -4153,6 +4155,18 @@ int RootClingMain(int argc,
+@@ -4153,6 +4155,11 @@ int RootClingMain(int argc,
     // we have to copy it now.
     auto clingArgsInterpreter = clingArgs;
  
-+   // Arguments given with the ROOT_CLING_EXTRA_ARGS CMake variable. TCling
-+   // passes the same ones at runtime, so that it parses headers as they were
-+   // when the dictionary, the C++ module or the PCH was generated. They come
-+   // right after the name of the executable, so that they act as defaults: the
-+   // arguments given to rootcling come later and take precedence, as
-+   // EXTRA_CLING_ARGS does in TCling. They are not part of pcmArgs, as they
-+   // are not specific to this dictionary, and they are added to the arguments
-+   // of the interpreter only after these have been checked, because they are
-+   // passed on as they are and may legitimately start with "--".
++   // ROOT_CLING_EXTRA_ARGS, which TCling also passes at runtime. Inserted first
++   // so that rootcling's own arguments take precedence.
 +   const std::initializer_list<const char *> clingExtraArgs{R__CLING_EXTRA_ARGS};
 +   clingArgs.insert(clingArgs.begin() + 1, clingExtraArgs.begin(), clingExtraArgs.end());
 +
     if (gOptSharedLibFileName.empty()) {
        gOptSharedLibFileName = gOptDictionaryFileName.getValue();
     }
-@@ -4235,6 +4249,7 @@ int RootClingMain(int argc,
+@@ -4235,6 +4242,7 @@ int RootClingMain(int argc,
        }
        clingArgsC.push_back(clingArg.c_str());
     }
@@ -230,7 +152,7 @@ index 2bdcc5f4d3..9e9720a1a0 100644
  
     std::unique_ptr<cling::Interpreter> owningInterpPtr;
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index 2d94b78fb8..8db15a1f0e 100644
+index 2d94b78fb8..0eaa45f1fd 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
 @@ -61,6 +61,7 @@ clang/LLVM technology.
@@ -249,15 +171,13 @@ index 2d94b78fb8..8db15a1f0e 100644
  #include <optional>
  
  #ifndef R__WIN32
-@@ -1773,6 +1775,13 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
+@@ -1773,6 +1775,11 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
        clingArgsStorage.push_back("-mllvm");
        clingArgsStorage.push_back("-acpp-sscp");
  #endif
 +
-+      // Arguments given with the ROOT_CLING_EXTRA_ARGS CMake variable. rootcling
-+      // passes the same ones, so that headers are parsed here as they were when
-+      // the dictionaries, the C++ modules and the PCH were generated. They act
-+      // as defaults: EXTRA_CLING_ARGS comes later and takes precedence.
++      // ROOT_CLING_EXTRA_ARGS, as passed by rootcling; EXTRA_CLING_ARGS can
++      // override them.
 +      for (const char *arg : std::initializer_list<const char *>{R__CLING_EXTRA_ARGS})
 +         clingArgsStorage.push_back(arg);
     }

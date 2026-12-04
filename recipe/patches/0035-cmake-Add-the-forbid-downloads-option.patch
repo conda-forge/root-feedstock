@@ -66,7 +66,7 @@ index 7089bd50b3..58f9ba307c 100644
  
  cmake_host_system_information(RESULT PROCESSOR QUERY PROCESSOR_DESCRIPTION)
 diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
-index 1a67ba3288..e157b9f650 100644
+index c467aec83e..d69e90faab 100644
 --- a/cmake/modules/RootBuildOptions.cmake
 +++ b/cmake/modules/RootBuildOptions.cmake
 @@ -192,12 +192,13 @@ ROOT_BUILD_OPTION(xrootd ON "Enable support for XRootD file server and client")
@@ -84,7 +84,7 @@ index 1a67ba3288..e157b9f650 100644
  option(test_tmva_sofie "Enable SOFIE tests (requires BLAS library that can be found with CMake's FindBLAS)" ON)
  option(testing "Enable testing with CTest" OFF)
  option(asan "Build ROOT with address sanitizer instrumentation (see core/sanitizer for details)" OFF)
-@@ -222,7 +223,9 @@ set(ROOT_CLING_EXTRA_ARGS "" CACHE STRING
+@@ -219,7 +220,9 @@ set(ROOT_CLING_EXTRA_ARGS "" CACHE STRING
  # build ROOT without network access: point ROOT_DOWNLOAD_DIR to a directory with
  # the pre-downloaded archives, or copy them into the default location. When the
  # directory already contains archives, the internet connectivity check in
