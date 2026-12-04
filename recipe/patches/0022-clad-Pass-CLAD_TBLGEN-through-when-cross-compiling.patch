@@ -5,7 +5,7 @@ Subject: [PATCH] [clad] Pass CLAD_TBLGEN through when cross-compiling
 
 (cherry picked from commit 546425d7c58b95690227007a34f9c761ad05976b)
 
-Upstream: https://github.com/root-project/root/pull/24432
+Upstream: https://github.com/root-project/root/pull/24432 (merged)
 ---
  interpreter/cling/tools/plugins/clad/CMakeLists.txt | 9 +++++++++
  1 file changed, 9 insertions(+)

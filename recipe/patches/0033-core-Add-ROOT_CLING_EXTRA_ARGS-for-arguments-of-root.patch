@@ -16,7 +16,7 @@ interpreter all get the same ones, as defaults that rootcling's
 command-line arguments and EXTRA_CLING_ARGS can override. Changing the
 variable regenerates the dictionaries.
 
-Upstream: chrisburr/root branch interpreter-extra-flags (to be proposed to root-project/root)
+Upstream: https://github.com/root-project/root/pull/24506
 ---
  CMakeLists.txt                               |   1 +
  cmake/modules/RootBuildOptions.cmake         |   6 +
