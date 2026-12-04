@@ -47,6 +47,10 @@ fi
 
 if [[ "${target_platform}" == osx* ]]; then
     CXXFLAGS="${CXXFLAGS} -D_LIBCPP_DISABLE_AVAILABILITY"
+    # The interpreter must see the same: conda-forge's libc++ is newer than the
+    # deployment target, and without it cling would target the macOS version
+    # LLVM was built for (patch 0033)
+    CLING_EXTRA_ARGS="-D_LIBCPP_DISABLE_AVAILABILITY;-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}"
 fi
 
 mkdir -p build-dir
@@ -200,6 +204,10 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
     CMAKE_PLATFORM_FLAGS_BUILD+=("-DCMAKE_MODULE_LINKER_FLAGS=$(echo $LDFLAGS | sed s@$PREFIX@$BUILD_PREFIX@g)")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-DCMAKE_SHARED_LINKER_FLAGS=$(echo $LDFLAGS | sed s@$PREFIX@$BUILD_PREFIX@g)")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-Druntime_cxxmodules=OFF")
+    # The build machine's rootcling generates the target's dictionaries
+    if [[ -n "${CLING_EXTRA_ARGS:-}" ]]; then
+        CMAKE_PLATFORM_FLAGS_BUILD+=("-DROOT_CLING_EXTRA_ARGS=${CLING_EXTRA_ARGS}")
+    fi
 
     if [[ "${target_platform}" == "linux-ppc64le" ]]; then
         mv "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h"{,.orig}
@@ -343,6 +351,9 @@ CMAKE_PLATFORM_FLAGS+=("-Droottest=OFF")
 # Let the interpreter use the C/C++ standard library headers that its C++
 # modules were built from, instead of whichever ones the environment has
 CMAKE_PLATFORM_FLAGS+=("-Dbundle_system_headers=ON")
+if [[ -n "${CLING_EXTRA_ARGS:-}" ]]; then
+    CMAKE_PLATFORM_FLAGS+=("-DROOT_CLING_EXTRA_ARGS=${CLING_EXTRA_ARGS}")
+fi
 CMAKE_PLATFORM_FLAGS+=("-DCLING_CXX_PATH=$(which $CXX)")
 CMAKE_PLATFORM_FLAGS+=("-DCLING_CXX_RLTV=$(basename $(which $CXX))")
 

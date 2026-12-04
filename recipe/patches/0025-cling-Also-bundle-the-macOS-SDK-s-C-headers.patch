@@ -255,7 +255,7 @@ index 407b08d9d3..93b1c0ef07 100644
          list(APPEND c_incl "${dest_name}/${rel}")
        endif()
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index 0cd8a99dab..9a94b4c8ba 100644
+index e14d4d9ed5..2d94b78fb8 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
 @@ -1452,10 +1452,12 @@ std::string GetDefinedValue(llvm::StringRef Contents, llvm::StringRef Macro)

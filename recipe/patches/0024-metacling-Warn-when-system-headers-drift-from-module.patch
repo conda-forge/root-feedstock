@@ -75,7 +75,7 @@ index a764985b19..2bdcc5f4d3 100644
     clingArgs.push_back("-main-file-name");
     clingArgs.push_back("-Xclang");
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index d36e0bd1a5..0cd8a99dab 100644
+index 3dafa3d9dc..e14d4d9ed5 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
 @@ -102,6 +102,7 @@ clang/LLVM technology.
@@ -416,7 +416,7 @@ index d36e0bd1a5..0cd8a99dab 100644
  static void RegisterPreIncludedHeaders(cling::Interpreter &clingInterp)
  {
     std::string PreIncludes;
-@@ -1621,6 +1938,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
+@@ -1617,6 +1934,8 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
     fMetaProcessor = std::make_unique<cling::MetaProcessor>(*fInterpreter, fMPOuts);
  
     RegisterCxxModules(*fInterpreter);

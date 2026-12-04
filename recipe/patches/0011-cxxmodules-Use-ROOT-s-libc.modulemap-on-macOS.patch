@@ -89,7 +89,7 @@ index 2b55a3cb26..a764985b19 100644
           remove((moduleCachePath + llvm::sys::path::get_separator() + "boost.pcm").str().c_str());
           remove((moduleCachePath + llvm::sys::path::get_separator() + "tinyxml2.pcm").str().c_str());
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index a68d130495..d36e0bd1a5 100644
+index 022cc1ddba..3dafa3d9dc 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
 @@ -1233,11 +1233,7 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
