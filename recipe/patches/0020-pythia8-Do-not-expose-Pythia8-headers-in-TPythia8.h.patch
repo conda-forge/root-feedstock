@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Mon, 30 Nov 2026 07:10:58 +0100
+Subject: [PATCH] [pythia8] Do not expose Pythia8 headers in TPythia8.h
+
+TPythia8.h included Pythia8/Pythia.h only to declare a pointer member
+and the return type of TPythia8::Pythia8(). With runtime C++ modules
+this embeds about 70 Pythia8 headers in EGPythia8.pcm, which is then
+more than 100 times larger than libEGPythia8. Header contents in a PCM
+are not checked against the files on disk, so when Pythia8 is updated
+after ROOT was built the interpreter keeps the old definitions while
+libpythia8 uses the new ones. This gives a wrong sizeof(Pythia8::Pythia)
+and crashes.
+
+Forward-declare Pythia8::Pythia instead and include the Pythia8 header
+in the sources. Code that uses the object returned by
+TPythia8::Pythia8() now has to include "Pythia8/Pythia.h" itself,
+and link against Pythia8, which EGPythia8 now links privately.
+
+The tutorial used PYTHIA_VERSION_INTEGER from the Pythia8 header to
+skip Pythia 8.235. Remove that check: without the header it would
+silently never trigger, and that version is from 2018.
+
+(cherry picked from commit 6215a5b2e9695a794e867aaac8982d3865c87197)
+
+Upstream: https://github.com/root-project/root/pull/24451 (merged)
+---
+ montecarlo/pythia8/CMakeLists.txt          |  2 +-
+ montecarlo/pythia8/inc/TPythia8.h          |  4 ++--
+ montecarlo/pythia8/src/TPythia8.cxx        | 15 ++++++++++++++-
+ montecarlo/pythia8/src/TPythia8Decayer.cxx |  1 +
+ tutorials/evegen/evegen_000_pythia8.C      |  8 --------
+ 5 files changed, 18 insertions(+), 12 deletions(-)
+
+diff --git a/montecarlo/pythia8/CMakeLists.txt b/montecarlo/pythia8/CMakeLists.txt
+index cb92236929..b6688b7d28 100644
+--- a/montecarlo/pythia8/CMakeLists.txt
++++ b/montecarlo/pythia8/CMakeLists.txt
+@@ -33,4 +33,4 @@ ROOT_ADD_CXX_FLAG(_EGPythia8_FLAGS -Wno-overloaded-virtual)
+ separate_arguments(_EGPythia8_FLAGS)
+ 
+ target_compile_options(EGPythia8 PRIVATE ${_EGPythia8_FLAGS})
+-target_link_libraries(EGPythia8 PUBLIC ${PYTHIA8_LIBRARIES})
++target_link_libraries(EGPythia8 PRIVATE ${PYTHIA8_LIBRARIES})
+diff --git a/montecarlo/pythia8/inc/TPythia8.h b/montecarlo/pythia8/inc/TPythia8.h
+index cba03b7a63..318fc6273c 100644
+--- a/montecarlo/pythia8/inc/TPythia8.h
++++ b/montecarlo/pythia8/inc/TPythia8.h
+@@ -66,10 +66,10 @@
+ */
+ 
+ #include "TGenerator.h"
+-#include "Pythia8/Pythia.h"
+-
+ 
++namespace Pythia8 {
+ class Pythia;
++}
+ class TClonesArray;
+ class TObjArray;
+ 
+diff --git a/montecarlo/pythia8/src/TPythia8.cxx b/montecarlo/pythia8/src/TPythia8.cxx
+index e1b3ff662e..545696f879 100644
+--- a/montecarlo/pythia8/src/TPythia8.cxx
++++ b/montecarlo/pythia8/src/TPythia8.cxx
+@@ -17,12 +17,23 @@ event generators, written by T.Sjostrand.
+ 
+ The user is assumed to be familiar with the Pythia package.
+ This class includes only a basic interface to Pythia8. Because Pythia8 is
+-also written in C++, its functions/classes can be called directly from a 
++also written in C++, its functions/classes can be called directly from a
+ compiled C++ script.
+ 
+ To call Pythia functions not available in this interface a dictionary must
+ be generated.
+ 
++TPythia8.h only forward-declares Pythia8::Pythia. Code that uses the
++object returned by TPythia8::Pythia8() must include the Pythia8 header
++itself, as well as link against Pythia8 in its CMakeLists.txt:
++~~~{.cpp}
++#include "TPythia8.h"
++#include "Pythia8/Pythia.h"
++
++TPythia8 pythia8;
++pythia8.Pythia8()->readString("SoftQCD:elastic = on");
++~~~
++
+ See evegen_000_pythia8.C for an example of use from CLING.
+ 
+ Author: Andreas Morsch   27/10/2007
+@@ -76,6 +87,8 @@ Author: Andreas Morsch   27/10/2007
+ 
+ #include "TPythia8.h"
+ 
++#include "Pythia8/Pythia.h"
++
+ #include "TClonesArray.h"
+ #include "TParticle.h"
+ #include "TDatabasePDG.h"
+diff --git a/montecarlo/pythia8/src/TPythia8Decayer.cxx b/montecarlo/pythia8/src/TPythia8Decayer.cxx
+index e1cc96130b..753aa1d5b6 100644
+--- a/montecarlo/pythia8/src/TPythia8Decayer.cxx
++++ b/montecarlo/pythia8/src/TPythia8Decayer.cxx
+@@ -21,6 +21,7 @@ Author: Andreas Morsch   04/07/2008
+ #include "TPythia8.h"
+ #include "TPythia8Decayer.h"
+ 
++#include "Pythia8/Pythia.h"
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ ///constructor
+diff --git a/tutorials/evegen/evegen_000_pythia8.C b/tutorials/evegen/evegen_000_pythia8.C
+index 124c6ea659..fb93dd3ec2 100644
+--- a/tutorials/evegen/evegen_000_pythia8.C
++++ b/tutorials/evegen/evegen_000_pythia8.C
+@@ -35,14 +35,6 @@ void evegen_000_pythia8(Int_t nev  = 100, Int_t ndeb = 1)
+ // Create pythia8 object
+    TPythia8* pythia8 = new TPythia8();
+ 
+-#if PYTHIA_VERSION_INTEGER == 8235
+-   // Pythia 8.235 is known to cause crashes:
+-   printf("ABORTING PYTHIA8 TUTORIAL!\n");
+-   printf("The version of Pythia you use is known to case crashes due to memory errors.\n");
+-   printf("They have been reported to the authors; the Pythia versions 8.1... are known to work.\n");
+-   return;
+-#endif
+-
+ // Configure
+    pythia8->ReadString("HardQCD:all = on");
+    pythia8->ReadString("Random:setSeed = on");
+-- 
+2.47.1
+

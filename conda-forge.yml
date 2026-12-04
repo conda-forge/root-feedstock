@@ -1,7 +1,7 @@
 bot:
   abi_migration_branches:
-  - 6.36.x
   - 6.38.x
+  - 6.40.x
 build_platform:
   linux_ppc64le: linux_64
 conda_build:

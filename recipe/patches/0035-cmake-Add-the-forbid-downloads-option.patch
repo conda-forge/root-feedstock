@@ -1,0 +1,310 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Fri, 4 Dec 2026 07:05:10 +0100
+Subject: [PATCH] [cmake] Add the forbid_downloads option
+
+At the end of the configuration, check the external projects registered
+in ROOT_EXTERNAL_PROJECTS: an archive is only downloaded if it is not in
+its download directory (ROOT_DOWNLOAD_DIR) with the expected hash. Print
+just those archives, and the repositories that would be cloned, instead
+of every URL. With the new forbid_downloads=ON, fail the configuration
+instead, listing everything missing or with the wrong hash together with
+the URLs. Clad is registered in its git mode too, so that a clone is
+reported.
+
+The FetchContent users, which download while configuring, are checked
+just before their download with the same function, ROOT_CHECK_DOWNLOAD().
+To make that possible, AdaptiveCpp and the HS3 test suite now download
+archives into ROOT_DOWNLOAD_DIR like the builtins, AdaptiveCpp a tarball
+of its tag instead of a git clone.
+
+This tells packagers who provide the archives themselves when a new ROOT
+version needs a new archive, instead of downloading it silently.
+
+Upstream: https://github.com/root-project/root/pull/24493
+---
+ CMakeLists.txt                                |  16 +--
+ cmake/modules/RootBuildOptions.cmake          |   7 +-
+ cmake/modules/SearchInstalledSoftware.cmake   | 122 +++++++++++++++++-
+ cmake/modules/SetupAdaptiveCpp.cmake          |  14 +-
+ .../cling/tools/plugins/clad/CMakeLists.txt   |   2 +
+ roofit/hs3/test/CMakeLists.txt                |  17 ++-
+ 6 files changed, 158 insertions(+), 20 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7089bd50b3..58f9ba307c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -735,6 +735,9 @@ if(testing)
+   endif()
+ endif()
+ 
++#---List the archives the build will download (with forbid_downloads, fail instead)--------------
++ROOT_CHECK_DOWNLOADS()
++
+ if(LLVM_LINKER_IS_MOLD)
+   execute_process(
+     COMMAND mold --version
+@@ -771,19 +774,6 @@ if(asan)
+   sanitize_all_targets(${CMAKE_CURRENT_SOURCE_DIR})
+ endif()
+ 
+-#---Printout all download URLs----------------------------------------------------------------------------------
+-get_property(projlist GLOBAL PROPERTY ROOT_EXTERNAL_PROJECTS)
+-if(projlist)
+-  message(STATUS "Following packages will be downloaded to ${ROOT_DOWNLOAD_DIR} directory")
+-  foreach(proj ${projlist})
+-    ExternalProject_Get_Property(${proj} URL)
+-    if(URL)
+-      list(GET URL 0 url1)
+-      message("       ${url1}")
+-    endif()
+-  endforeach()
+-  message("")
+-endif()
+ 
+ 
+ cmake_host_system_information(RESULT PROCESSOR QUERY PROCESSOR_DESCRIPTION)
+diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
+index c467aec83e..d69e90faab 100644
+--- a/cmake/modules/RootBuildOptions.cmake
++++ b/cmake/modules/RootBuildOptions.cmake
+@@ -192,12 +192,13 @@ ROOT_BUILD_OPTION(xrootd ON "Enable support for XRootD file server and client")
+ 
+ option(all "Enable all optional components by default" OFF)
+ option(clingtest "Enable cling tests (Note: that this makes llvm/clang symbols visible in libCling)" OFF)
++option(forbid_downloads "Fail at configure time if the build would download anything, instead of taking the source archives from ROOT_DOWNLOAD_DIR" OFF)
+ option(fail-on-missing "Fail at configure time if a required package cannot be found" OFF)
+ option(gminimal "Enable only required options by default, but include X11/Cocoa" OFF)
+ option(minimal "Enable only required options by default" OFF)
+ option(rootbench "Build rootbench if rootbench exists in root or if it is a sibling directory (implies testing=ON)" OFF)
+ option(roottest "Build roottest (implies testing=ON)" OFF)
+-option(test_roofit_hs3testsuite "Setup and use the HS3 conformance test suite (requires network)" OFF)
++option(test_roofit_hs3testsuite "Setup and use the HS3 conformance test suite (downloaded into ROOT_DOWNLOAD_DIR)" OFF)
+ option(test_tmva_sofie "Enable SOFIE tests (requires BLAS library that can be found with CMake's FindBLAS)" ON)
+ option(testing "Enable testing with CTest" OFF)
+ option(asan "Build ROOT with address sanitizer instrumentation (see core/sanitizer for details)" OFF)
+@@ -219,7 +220,9 @@ set(ROOT_CLING_EXTRA_ARGS "" CACHE STRING
+ # build ROOT without network access: point ROOT_DOWNLOAD_DIR to a directory with
+ # the pre-downloaded archives, or copy them into the default location. When the
+ # directory already contains archives, the internet connectivity check in
+-# SearchInstalledSoftware.cmake is skipped.
++# SearchInstalledSoftware.cmake is skipped. With forbid_downloads=ON, the
++# configuration fails if an archive is missing there or has the wrong hash,
++# instead of downloading it during the build (see ROOT_CHECK_DOWNLOADS()).
+ set(ROOT_DOWNLOAD_DIR "${CMAKE_BINARY_DIR}/download" CACHE PATH
+     "Directory the source archives of the builtin_* packages are downloaded to; archives already present are used as they are without downloading")
+ if(NOT ROOT_DOWNLOAD_DIR)
+diff --git a/cmake/modules/SearchInstalledSoftware.cmake b/cmake/modules/SearchInstalledSoftware.cmake
+index 8adbb1a286..dced420a70 100644
+--- a/cmake/modules/SearchInstalledSoftware.cmake
++++ b/cmake/modules/SearchInstalledSoftware.cmake
+@@ -30,7 +30,11 @@ macro(ROOT_CHECK_CONNECTION option)
+     file(GLOB _root_downloaded_archives
+          "${ROOT_DOWNLOAD_DIR}/*.tar.gz" "${ROOT_DOWNLOAD_DIR}/*.tgz"
+          "${ROOT_DOWNLOAD_DIR}/*.tar.bz2" "${ROOT_DOWNLOAD_DIR}/*.zip")
+-    if(_root_downloaded_archives)
++    if(forbid_downloads)
++      # Nothing is downloaded: ROOT_CHECK_DOWNLOADS() checks that the archives
++      # are all in ROOT_DOWNLOAD_DIR instead.
++      set(NO_CONNECTION FALSE)
++    elseif(_root_downloaded_archives)
+       message(STATUS "ROOT_DOWNLOAD_DIR already contains archives, skipping the internet connectivity check")
+       set(NO_CONNECTION FALSE)
+     elseif(NOT check_connection)
+@@ -64,6 +68,122 @@ macro(ROOT_CHECK_CONNECTION option)
+   endif()
+ endmacro()
+ 
++#----------------------------------------------------------------------------
++# function _root_check_archive(<result> <label> <file> <hash> <url>...)
++# Set <result> to an explanation if <file> is missing or does not match <hash>
++# (<ALGO>=<hex>, as in URL_HASH), i.e. if it would be downloaded from <url>...,
++# and to an empty string otherwise.
++#----------------------------------------------------------------------------
++function(_root_check_archive result label file hash)
++  string(REPLACE ";" "\n      " _urls "${ARGN}")
++  set(_problem "")
++  if(NOT hash MATCHES "^([A-Z0-9_]+)=([0-9A-Fa-f]+)$")
++    # ExternalProject downloads again an archive without a hash.
++    set(_problem "\n  ${label}: ${file} has no URL_HASH, it would always be downloaded from\n      ${_urls}")
++  elseif(NOT EXISTS "${file}")
++    set(_problem "\n  ${label}: ${file} is missing, it would be downloaded from\n      ${_urls}")
++  else()
++    set(_algo "${CMAKE_MATCH_1}")
++    string(TOLOWER "${CMAKE_MATCH_2}" _expected)
++    file(${_algo} "${file}" _actual)
++    if(NOT _actual STREQUAL _expected)
++      # ExternalProject would remove it and download it again.
++      set(_problem "\n  ${label}: ${file} has the wrong hash, it would be downloaded again from\n      ${_urls}\n    expected ${_algo}=${_expected}\n    found    ${_algo}=${_actual}")
++    endif()
++  endif()
++  set(${result} "${_problem}" PARENT_SCOPE)
++endfunction()
++
++#----------------------------------------------------------------------------
++# function ROOT_CHECK_DOWNLOAD(<name> FILE <file> URL_HASH <hash> URLS <url>...)
++# For downloads that happen while configuring (FetchContent), which
++# ROOT_CHECK_DOWNLOADS() runs too late to catch: with forbid_downloads=ON, stop
++# the configuration if <file> is missing or does not match <hash>.
++#----------------------------------------------------------------------------
++function(ROOT_CHECK_DOWNLOAD name)
++  if(NOT forbid_downloads)
++    return()
++  endif()
++  cmake_parse_arguments(ARG "" "FILE;URL_HASH" "URLS" ${ARGN})
++  _root_check_archive(_problem ${name} "${ARG_FILE}" "${ARG_URL_HASH}" ${ARG_URLS})
++  if(_problem)
++    message(FATAL_ERROR "forbid_downloads is ON, but the configuration would download:${_problem}\n"
++      "Provide the archive in ROOT_DOWNLOAD_DIR (${ROOT_DOWNLOAD_DIR}), disable the options "
++      "requiring it, or set -Dforbid_downloads=OFF to allow the download.")
++  endif()
++endfunction()
++
++#----------------------------------------------------------------------------
++# function ROOT_CHECK_DOWNLOADS()
++# For the external projects registered in the ROOT_EXTERNAL_PROJECTS global
++# property, list the source archives that are not in their DOWNLOAD_DIR
++# (ROOT_DOWNLOAD_DIR for the builtins) with the expected URL_HASH, i.e. that
++# the build will download, and the repositories it will clone. With
++# forbid_downloads=ON, stop the configuration if there are any. To be called
++# once all the subdirectories are added.
++#----------------------------------------------------------------------------
++function(ROOT_CHECK_DOWNLOADS)
++  get_property(_projects GLOBAL PROPERTY ROOT_EXTERNAL_PROJECTS)
++  set(_missing)
++  set(_urls_missing)
++  set(_n_archives 0)
++  foreach(_target IN LISTS _projects)
++    # ExternalProject_Add() keeps its arguments in the _EP_<ARGUMENT>
++    # properties of its target. They are read with get_property() rather than
++    # ExternalProject_Get_Property(), which fails for arguments not given.
++    foreach(_vcs GIT HG SVN CVS)
++      get_property(_repository TARGET ${_target} PROPERTY _EP_${_vcs}_REPOSITORY)
++      if(_repository)
++        string(APPEND _missing "\n  ${_target}: clones ${_repository}")
++        list(APPEND _urls_missing "${_repository}")
++      endif()
++    endforeach()
++    get_property(_urls TARGET ${_target} PROPERTY _EP_URL)
++    if(NOT _urls MATCHES "^[a-z]+://" OR _urls MATCHES "^file://")
++      continue() # nothing to download, or a local file
++    endif()
++    # The name of the downloaded file, as ExternalProject computes it.
++    get_property(_name TARGET ${_target} PROPERTY _EP_DOWNLOAD_NAME)
++    if(NOT _name)
++      list(GET _urls 0 _name)
++    endif()
++    get_property(_no_extract TARGET ${_target} PROPERTY _EP_DOWNLOAD_NO_EXTRACT)
++    if(_name MATCHES "([^/\\?#]+(\\.|=)(7z|tar|tar\\.bz2|tar\\.gz|tar\\.xz|tbz2|tgz|txz|zip))([/?#].*)?$")
++      set(_name "${CMAKE_MATCH_1}")
++    elseif(_no_extract)
++      get_filename_component(_name "${_name}" NAME)
++    else()
++      set(_name "archive.tar")
++    endif()
++    get_property(_download_dir TARGET ${_target} PROPERTY _EP_DOWNLOAD_DIR)
++    get_property(_hash TARGET ${_target} PROPERTY _EP_URL_HASH)
++    get_property(_md5 TARGET ${_target} PROPERTY _EP_URL_MD5)
++    if(NOT _hash AND _md5)
++      set(_hash "MD5=${_md5}")
++    endif()
++    math(EXPR _n_archives "${_n_archives} + 1")
++    _root_check_archive(_problem ${_target} "${_download_dir}/${_name}" "${_hash}" ${_urls})
++    if(_problem)
++      string(APPEND _missing "${_problem}")
++      list(GET _urls 0 _url)
++      list(APPEND _urls_missing "${_url}")
++    endif()
++  endforeach()
++  if(_missing AND forbid_downloads)
++    message(FATAL_ERROR "forbid_downloads is ON, but the build would download:${_missing}\n"
++      "Provide the missing archives in ROOT_DOWNLOAD_DIR (${ROOT_DOWNLOAD_DIR}), disable the options "
++      "requiring them, or set -Dforbid_downloads=OFF to allow the downloads.")
++  elseif(_urls_missing)
++    message(STATUS "Following packages will be downloaded to ${ROOT_DOWNLOAD_DIR} directory")
++    foreach(_url IN LISTS _urls_missing)
++      message("       ${_url}")
++    endforeach()
++    message("")
++  elseif(_n_archives GREATER 0)
++    message(STATUS "All ${_n_archives} source archives found in ${ROOT_DOWNLOAD_DIR} with the expected hash, nothing to download")
++  endif()
++endfunction()
++
+ #----------------------------------------------------------------------------
+ # macro ROOT_CHECK_CONNECTION_AND_DISABLE_OPTION(option_name)
+ # Check internet connection. If no connection, either disable the option or
+diff --git a/cmake/modules/SetupAdaptiveCpp.cmake b/cmake/modules/SetupAdaptiveCpp.cmake
+index e05eede5b9..1f9ec06c53 100644
+--- a/cmake/modules/SetupAdaptiveCpp.cmake
++++ b/cmake/modules/SetupAdaptiveCpp.cmake
+@@ -3,10 +3,20 @@ message(STATUS "Building AdaptiveCpp for SYCL support.")
+ include(FetchContent)
+ 
+ if(NOT DEFINED ADAPTIVE_CPP_SOURCE_DIR)
++  # A release tarball, kept in ROOT_DOWNLOAD_DIR like the builtins' archives
++  # (AdaptiveCpp's CMake recognises tarballs and leaves out the git suffix).
++  set(_acpp_tag ROOT-acpp-v25.02.0-20250926-01)
++  set(_acpp_archive AdaptiveCpp-${_acpp_tag}.tar.gz)
++  set(_acpp_url https://github.com/root-project/AdaptiveCpp/archive/refs/tags/${_acpp_tag}.tar.gz)
++  set(_acpp_hash SHA256=69ee7a0264863fa15916e7b12fa504ad78eac8fce7857df86c86b11bce7fc59d)
++  ROOT_CHECK_DOWNLOAD(AdaptiveCpp FILE ${ROOT_DOWNLOAD_DIR}/${_acpp_archive}
++                      URL_HASH ${_acpp_hash} URLS ${_acpp_url})
+   FetchContent_Declare(
+     AdaptiveCpp
+-    GIT_REPOSITORY https://github.com/root-project/AdaptiveCpp.git
+-    GIT_TAG ROOT-acpp-v25.02.0-20250926-01)
++    URL ${_acpp_url}
++    URL_HASH ${_acpp_hash}
++    DOWNLOAD_DIR ${ROOT_DOWNLOAD_DIR}
++    DOWNLOAD_NAME ${_acpp_archive})
+   FetchContent_GetProperties(AdaptiveCpp)
+   if(NOT AdaptiveCpp_POPULATED)
+     FetchContent_Populate(AdaptiveCpp)
+diff --git a/interpreter/cling/tools/plugins/clad/CMakeLists.txt b/interpreter/cling/tools/plugins/clad/CMakeLists.txt
+index 4ac48e8439..59b5b3031a 100644
+--- a/interpreter/cling/tools/plugins/clad/CMakeLists.txt
++++ b/interpreter/cling/tools/plugins/clad/CMakeLists.txt
+@@ -114,6 +114,8 @@ elseif(CLAD_GIT_TAG)
+        GIT_TAG ${CLAD_GIT_TAG}
+        UPDATE_COMMAND "")
+   set(_clad_restore_cmd COMMAND git checkout -q <SOURCE_DIR>)
++  # Listed too, so that the clone is reported at the end of the configuration.
++  set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS clad)
+ else()
+   # The CERN mirror of the GitHub release archive, then GitHub itself, as for
+   # the other builtins.
+diff --git a/roofit/hs3/test/CMakeLists.txt b/roofit/hs3/test/CMakeLists.txt
+index 9e43a3ccd8..b092548df6 100644
+--- a/roofit/hs3/test/CMakeLists.txt
++++ b/roofit/hs3/test/CMakeLists.txt
+@@ -3,10 +3,23 @@ ROOT_ADD_GTEST(testHS3AuxiliaryMeasurements testHS3AuxiliaryMeasurements.cxx LIB
+ 
+ if(test_roofit_hs3testsuite)
+     include(FetchContent)
++    # Download a tarball instead of cloning: GitHub sometimes answers anonymous
++    # git clones with 401, which breaks the configure step. It is kept in
++    # ROOT_DOWNLOAD_DIR like the builtins' archives.
++    set(_hs3_commit b2e5f19023025d03b7d2239154a02e69f43a1374)
++    set(_hs3_archive HS3TestSuite-${_hs3_commit}.tar.gz)
++    set(_hs3_url https://github.com/hep-statistics-serialization-standard/HS3TestSuite/archive/${_hs3_commit}.tar.gz)
++    set(_hs3_hash SHA256=913ac4a1aad1ad5975f545887e4842a2b11709e8b7cf8b1b71d57158fdf9cf7b)
++    if(NOT FETCHCONTENT_SOURCE_DIR_HS3TESTSUITE)
++        ROOT_CHECK_DOWNLOAD(HS3TestSuite FILE ${ROOT_DOWNLOAD_DIR}/${_hs3_archive}
++                            URL_HASH ${_hs3_hash} URLS ${_hs3_url})
++    endif()
+     FetchContent_Declare(
+         hs3testsuite
+-        GIT_REPOSITORY https://github.com/hep-statistics-serialization-standard/HS3TestSuite.git
+-        GIT_TAG b2e5f19023025d03b7d2239154a02e69f43a1374
++        URL ${_hs3_url}
++        URL_HASH ${_hs3_hash}
++        DOWNLOAD_DIR ${ROOT_DOWNLOAD_DIR}
++        DOWNLOAD_NAME ${_hs3_archive}
+     )
+     # suppress git interactive prompt so fetch fails fast if the repo is gone or unreachable
+     set(ENV{GIT_TERMINAL_PROMPT} "0")
+-- 
+2.47.1
+

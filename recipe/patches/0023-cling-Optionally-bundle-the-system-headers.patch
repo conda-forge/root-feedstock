@@ -1,0 +1,588 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Mon, 30 Nov 2026 08:34:54 +0100
+Subject: [PATCH] [cling] Optionally bundle the system headers
+
+The C++ modules embed the C and C++ standard library headers they are
+built from, and cling does not check them against the files on disk.
+Headers that are not part of a module, like <latch>, <print> or
+<sys/socket.h>, are nevertheless parsed from whatever compiler and C
+library headers are installed at run time, on top of the embedded
+declarations. As soon as these differ from the ones of the build,
+which happens with binary distributions of ROOT and after system
+updates, the interpreter fails with errors like
+
+  no matching function for call to '__atomic_wait_address'
+  redefinition of 'iovec'
+
+or silently gets the layout of standard types wrong. Without a
+compiler installed, it does not start at all.
+
+The new option bundle_system_headers, OFF by default, copies the
+headers of the compiler that ROOT is built with to
+etc/cling/sysheaders: the C++ standard library directories in full,
+and the C library headers, including the kernel headers, that the C++
+standard library and a list of C, POSIX and common Linux headers
+include. The preprocessor finds that closure with -M. Both rootcling at
+build time and cling at run time put the bundled directories in front
+of the system ones, so the interpreter always parses the headers that
+its modules were built from, whatever is installed. The system
+directories stay in the search path after the bundled ones for the
+headers of other libraries, which often share /usr/include.
+
+ACLiC and the compiler it invokes are not affected: the bundled
+directories are system include directories, which are not passed on.
+
+On macOS only libc++ is bundled. The C headers keep coming from the
+SDK, whose Darwin module the interpreter uses.
+
+(cherry picked from commit 6467b9f2d01b46e9e1c2614e752d74be369e443a)
+
+Upstream: https://github.com/root-project/root/pull/24471
+---
+ cmake/modules/RootBuildOptions.cmake          |   1 +
+ cmake/modules/RootBundleSystemHeaders.cmake   | 275 ++++++++++++++++++
+ core/metacling/test/CMakeLists.txt            |   8 +
+ core/metacling/test/bundledSystemHeaders.C    |  22 ++
+ interpreter/CMakeLists.txt                    |  14 +
+ .../cling/lib/Interpreter/CIFactory.cpp       |  90 +++++-
+ .../cling/lib/Interpreter/CMakeLists.txt      |  16 +
+ 7 files changed, 425 insertions(+), 1 deletion(-)
+ create mode 100644 cmake/modules/RootBundleSystemHeaders.cmake
+ create mode 100644 core/metacling/test/bundledSystemHeaders.C
+
+diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
+index 8e37848971..56058cbe9f 100644
+--- a/cmake/modules/RootBuildOptions.cmake
++++ b/cmake/modules/RootBuildOptions.cmake
+@@ -118,6 +118,7 @@ ROOT_BUILD_OPTION(builtin_xrootd OFF "Build XRootD from an automatically downloa
+ ROOT_BUILD_OPTION(builtin_xxhash OFF "Build xxHash from an automatically downloaded source tarball (requires network)")
+ ROOT_BUILD_OPTION(builtin_zlib OFF "Build zlib from an automatically downloaded source tarball (requires network)")
+ ROOT_BUILD_OPTION(builtin_zstd OFF "Build zstd from an automatically downloaded source tarball (requires network)")
++ROOT_BUILD_OPTION(bundle_system_headers OFF "Bundle the C and C++ standard library headers that the interpreter's modules are built from, and make the interpreter use them instead of the system ones (on macOS libc++ only)")
+ ROOT_BUILD_OPTION(ccache OFF "Enable ccache usage for speeding up builds")
+ ROOT_BUILD_OPTION(cefweb OFF "Enable support for CEF (Chromium Embedded Framework) web-based display")
+ ROOT_BUILD_OPTION(check_connection ON "Fail the configuration step if there is no internet connection, but it's required for the build")
+diff --git a/cmake/modules/RootBundleSystemHeaders.cmake b/cmake/modules/RootBundleSystemHeaders.cmake
+new file mode 100644
+index 0000000000..407b08d9d3
+--- /dev/null
++++ b/cmake/modules/RootBundleSystemHeaders.cmake
+@@ -0,0 +1,275 @@
++# Copyright (C) 1995-2026, Rene Brun and Fons Rademakers.
++# All rights reserved.
++#
++# For the licensing terms see $ROOTSYS/LICENSE.
++# For the list of contributors see $ROOTSYS/README/CREDITS.
++
++#---------------------------------------------------------------------------------------------------
++#  RootBundleSystemHeaders.cmake
++#   - copies the C and C++ standard library headers of the compiler to etc/cling/sysheaders
++#
++# The C++ modules (std.pcm, libc.pcm, ...) embed the headers they are built from, and the
++# interpreter does not check them against the files on disk. Headers that are not part of a module
++# (<latch>, <sys/socket.h>, ...) are parsed from disk on top of those declarations, though. If they
++# belong to another version of the C or C++ standard library, the interpreter fails or silently
++# gets the layout of types wrong. Bundling the headers with the interpreter, and making both
++# rootcling (at build time) and cling (at run time) use them, keeps the two consistent whatever
++# compiler and C library headers are installed, if any.
++#
++# The C++ standard library directories are copied in full. Of the C library directories, which on
++# most systems also hold the headers of unrelated libraries, only the headers that the C++
++# standard library and the C, POSIX and Linux headers listed below include are copied. The system
++# directories stay in the interpreter's search path after the bundled ones for everything else.
++# On macOS only libc++ is copied: the C headers come with the SDK, whose Darwin module the
++# interpreter uses.
++#
++# ROOT_BUNDLE_SYSTEM_HEADERS() sets CLING_BUNDLED_CXX_INCL and CLING_BUNDLED_C_INCL in the parent
++# scope: the bundled directories, relative to etc/cling, in search order and separated by ':'.
++#---------------------------------------------------------------------------------------------------
++
++# The C library headers to bundle, together with everything they include. Those that the C library
++# at hand does not provide are skipped. Headers that Linux distributions ship with other packages,
++# like <ndbm.h> (gdbm) or <crypt.h> (libxcrypt), are left out on purpose.
++set(ROOT_BUNDLED_C_HEADERS
++  # C23
++  assert.h complex.h ctype.h errno.h fenv.h float.h inttypes.h iso646.h limits.h locale.h math.h
++  setjmp.h signal.h stdalign.h stdarg.h stdatomic.h stdbit.h stdbool.h stdckdint.h stddef.h
++  stdint.h stdio.h stdlib.h stdnoreturn.h string.h tgmath.h threads.h time.h uchar.h wchar.h
++  wctype.h
++  # POSIX.1-2024
++  aio.h arpa/inet.h cpio.h dirent.h dlfcn.h endian.h fcntl.h fmtmsg.h fnmatch.h ftw.h glob.h grp.h
++  iconv.h langinfo.h libgen.h libintl.h monetary.h mqueue.h net/if.h netdb.h netinet/in.h
++  netinet/tcp.h nl_types.h poll.h pthread.h pwd.h regex.h sched.h search.h semaphore.h spawn.h
++  strings.h sys/ipc.h sys/mman.h sys/msg.h sys/resource.h sys/select.h sys/sem.h sys/shm.h
++  sys/socket.h sys/stat.h sys/statvfs.h sys/time.h sys/times.h sys/types.h sys/uio.h sys/un.h
++  sys/utsname.h sys/wait.h syslog.h tar.h termios.h unistd.h utime.h utmpx.h wordexp.h
++  # Common extensions of glibc and other Linux C libraries
++  alloca.h argp.h byteswap.h elf.h err.h error.h execinfo.h features.h fts.h getopt.h
++  gnu/libc-version.h ifaddrs.h link.h malloc.h memory.h mntent.h net/ethernet.h net/if_arp.h
++  net/route.h netinet/icmp6.h netinet/if_ether.h netinet/ip.h netinet/ip6.h netinet/ip_icmp.h
++  netinet/udp.h netpacket/packet.h obstack.h paths.h printf.h pty.h shadow.h stdio_ext.h
++  sysexits.h sys/auxv.h sys/cdefs.h sys/epoll.h sys/eventfd.h sys/file.h sys/inotify.h sys/ioctl.h
++  sys/mount.h sys/param.h sys/personality.h sys/poll.h sys/prctl.h sys/ptrace.h sys/queue.h
++  sys/random.h sys/sendfile.h sys/signalfd.h sys/statfs.h sys/syscall.h sys/sysinfo.h
++  sys/sysmacros.h sys/timerfd.h sys/ucontext.h sys/user.h sys/vfs.h sys/xattr.h ucontext.h utmp.h
++  values.h
++)
++
++# Sets OUT to the directories that the compiler command in ARGN searches for `#include <...>` in
++# C++, in search order and as the compiler prints them.
++function(_root_sysheaders_search_dirs OUT)
++  execute_process(COMMAND ${ARGN} -xc++ -E -v /dev/null
++                  OUTPUT_QUIET ERROR_VARIABLE out RESULT_VARIABLE rc)
++  if(NOT rc EQUAL 0)
++    message(FATAL_ERROR "bundle_system_headers: cannot query the include directories of '${ARGN}':\n${out}")
++  endif()
++  string(REPLACE "\n" ";" lines "${out}")
++  set(dirs)
++  set(in_list FALSE)
++  foreach(line IN LISTS lines)
++    if(line MATCHES "^#include <\\.\\.\\.> search starts here")
++      set(in_list TRUE)
++    elseif(line MATCHES "^End of search list")
++      break()
++    elseif(in_list AND line MATCHES "^ +([^ ].*)$")
++      set(dir "${CMAKE_MATCH_1}")
++      # Frameworks belong to the macOS SDK, which is not bundled.
++      if(NOT dir MATCHES "\\(framework directory\\)$" AND IS_DIRECTORY "${dir}")
++        list(APPEND dirs "${dir}")
++      endif()
++    endif()
++  endforeach()
++  set(${OUT} "${dirs}" PARENT_SCOPE)
++endfunction()
++
++function(ROOT_BUNDLE_SYSTEM_HEADERS)
++  set(dest_name sysheaders)
++  set(dest ${CMAKE_BINARY_DIR}/etc/cling/${dest_name})
++
++  # The compiler, with the flags that select the standard libraries it uses.
++  separate_arguments(compiler_arg1 UNIX_COMMAND "${CMAKE_CXX_COMPILER_ARG1}")
++  set(compiler ${CMAKE_CXX_COMPILER} ${compiler_arg1})
++  string(REGEX MATCHALL "(--gcc-toolchain|--gcc-install-dir|--sysroot|--target|-stdlib)=[^ ]+"
++         compiler_flags "${CMAKE_CXX_FLAGS}")
++  list(APPEND compiler ${compiler_flags})
++  if(APPLE AND CMAKE_OSX_SYSROOT)
++    list(APPEND compiler -isysroot ${CMAKE_OSX_SYSROOT})
++  endif()
++
++  # The directory with the compiler's own headers (stddef.h, ...), whose role clang's resource
++  # directory takes in the interpreter.
++  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
++    execute_process(COMMAND ${compiler} -print-file-name=include
++                    OUTPUT_VARIABLE compiler_dir OUTPUT_STRIP_TRAILING_WHITESPACE)
++    get_filename_component(compiler_dir "${compiler_dir}" DIRECTORY)
++  else()
++    execute_process(COMMAND ${compiler} -print-resource-dir
++                    OUTPUT_VARIABLE compiler_dir OUTPUT_STRIP_TRAILING_WHITESPACE)
++  endif()
++  if(compiler_dir AND IS_DIRECTORY "${compiler_dir}")
++    file(REAL_PATH "${compiler_dir}" compiler_dir)
++  else()
++    set(compiler_dir)
++  endif()
++
++  # The directories that remain with -nostdinc are not the compiler's default ones but come from
++  # its configuration (an -isystem in a configuration file of clang or in the specs of gcc), and
++  # hold the headers of other libraries.
++  _root_sysheaders_search_dirs(extra_dirs ${compiler} -nostdinc)
++  set(real_extra_dirs)
++  foreach(dir IN LISTS extra_dirs)
++    file(REAL_PATH "${dir}" dir)
++    list(APPEND real_extra_dirs "${dir}")
++  endforeach()
++
++  # Sort the search directories into those of the C++ standard library, those of the C library
++  # and the others, which are not bundled.
++  _root_sysheaders_search_dirs(dirs ${compiler})
++  set(roles)    # the role of each of dirs: cxx, c or other
++  set(cxx_dirs) # real paths
++  set(c_dirs)   # real paths
++  foreach(dir IN LISTS dirs)
++    file(REAL_PATH "${dir}" real_dir)
++    set(role other)
++    if(compiler_dir)
++      cmake_path(IS_PREFIX compiler_dir "${real_dir}" in_compiler_dir)
++    endif()
++    if(real_dir IN_LIST real_extra_dirs)
++      # Headers of other libraries, see above.
++    elseif(real_dir MATCHES "\\+\\+")
++      # The criterion that cling uses when it asks the compiler for the C++ include directories at
++      # run time. It is checked first, as libstdc++ can be inside of the compiler's directory.
++      set(role cxx)
++      list(APPEND cxx_dirs "${real_dir}")
++    elseif(compiler_dir AND in_compiler_dir)
++      # The compiler's own headers, see above.
++    elseif(NOT APPLE)
++      set(role c)
++      list(APPEND c_dirs "${real_dir}")
++    endif()
++    list(APPEND roles ${role})
++  endforeach()
++  if(NOT cxx_dirs)
++    message(FATAL_ERROR "bundle_system_headers: cannot find the C++ standard library headers of '${compiler}'")
++  endif()
++  if(NOT APPLE AND NOT c_dirs)
++    message(FATAL_ERROR "bundle_system_headers: cannot find the C library headers of '${compiler}'")
++  endif()
++
++  # The bundle mirrors the layout below the closest common ancestor of the parents of the bundled
++  # directories, e.g. it has include/c++/14 and include for /usr/include/c++/14 and /usr/include.
++  # This keeps their relative positions and shows where each header comes from.
++  list(GET cxx_dirs 0 root)
++  cmake_path(GET root PARENT_PATH root)
++  foreach(dir IN LISTS cxx_dirs c_dirs)
++    cmake_path(IS_PREFIX root "${dir}" inside)
++    while(NOT inside)
++      cmake_path(GET root PARENT_PATH root)
++      cmake_path(IS_PREFIX root "${dir}" inside)
++    endwhile()
++  endforeach()
++
++  # Copy the headers again only if the compiler or its directories changed: new copies would
++  # rebuild all modules.
++  execute_process(COMMAND ${compiler} --version OUTPUT_VARIABLE compiler_version)
++  string(SHA256 key "${compiler};${compiler_version};${CMAKE_CXX_STANDARD};${dirs};${ROOT_BUNDLED_C_HEADERS}")
++  if(IS_DIRECTORY ${dest} AND key STREQUAL "${ROOT_BUNDLED_SYSTEM_HEADERS_KEY}")
++    message(STATUS "Using the bundled system headers in ${dest}")
++    set(CLING_BUNDLED_CXX_INCL "${ROOT_BUNDLED_SYSTEM_HEADERS_CXX_INCL}" PARENT_SCOPE)
++    set(CLING_BUNDLED_C_INCL "${ROOT_BUNDLED_SYSTEM_HEADERS_C_INCL}" PARENT_SCOPE)
++    return()
++  endif()
++  message(STATUS "Bundling the system headers in ${dest}")
++  file(REMOVE_RECURSE ${dest})
++
++  # The C++ standard library is copied in full, including the headers that are not part of the
++  # std module, like <latch> or <print>. A directory inside of another one (like the
++  # target-specific one of libstdc++) comes with the outer one.
++  set(cxx_incl)
++  set(copied)
++  foreach(dir IN LISTS cxx_dirs)
++    file(RELATIVE_PATH rel "${root}" "${dir}")
++    list(APPEND cxx_incl "${dest_name}/${rel}")
++    set(inside FALSE)
++    foreach(done IN LISTS copied)
++      cmake_path(IS_PREFIX done "${dir}" inside)
++      if(inside)
++        break()
++      endif()
++    endforeach()
++    if(NOT inside)
++      file(COPY "${dir}/" DESTINATION "${dest}/${rel}" PATTERN "*.gch" EXCLUDE)
++      list(APPEND copied "${dir}")
++    endif()
++  endforeach()
++
++  set(c_incl)
++  if(c_dirs)
++    # The preprocessor lists the C library headers that the C++ standard library and the headers
++    # listed above include. It gets the same search path, but with the C library directories
++    # relative to the root of the bundle, so that their headers come out as relative paths, which
++    # are where they go in the bundle, whatever symbolic links or '..' the absolute paths contain.
++    set(scan_flags -std=c++${CMAKE_CXX_STANDARD} -nostdinc -xc++ -M)
++    foreach(dir role IN ZIP_LISTS dirs roles)
++      if(role STREQUAL "c")
++        file(REAL_PATH "${dir}" dir)
++        file(RELATIVE_PATH dir "${root}" "${dir}")
++      endif()
++      list(APPEND scan_flags -isystem "${dir}")
++    endforeach()
++    list(GET cxx_dirs 0 first_cxx_dir)
++    file(GLOB cxx_headers RELATIVE "${first_cxx_dir}" "${first_cxx_dir}/*")
++    list(FILTER cxx_headers INCLUDE REGEX "^[a-z][a-z0-9_]*(\\.h)?$")
++    set(scan_file ${CMAKE_CURRENT_BINARY_DIR}/sysheaders-scan.cxx)
++    set(scan "")
++    foreach(header IN LISTS ROOT_BUNDLED_C_HEADERS cxx_headers)
++      string(APPEND scan "#if __has_include(<${header}>)\n#include <${header}>\n#endif\n")
++    endforeach()
++    file(WRITE ${scan_file} "${scan}")
++    execute_process(COMMAND ${compiler} ${scan_flags} ${scan_file} WORKING_DIRECTORY ${root}
++                    OUTPUT_VARIABLE deps ERROR_QUIET RESULT_VARIABLE rc)
++    if(NOT rc EQUAL 0)
++      # Some header cannot be included with this compiler, e.g. because it needs a newer C++
++      # standard: scan them one by one, skipping those.
++      set(deps "")
++      foreach(header IN LISTS ROOT_BUNDLED_C_HEADERS cxx_headers)
++        file(WRITE ${scan_file} "#if __has_include(<${header}>)\n#include <${header}>\n#endif\n")
++        execute_process(COMMAND ${compiler} ${scan_flags} ${scan_file} WORKING_DIRECTORY ${root}
++                        OUTPUT_VARIABLE header_deps ERROR_QUIET RESULT_VARIABLE rc)
++        if(rc EQUAL 0)
++          string(APPEND deps "\n${header_deps}")
++        else()
++          message(STATUS "bundle_system_headers: skipping <${header}>, which cannot be included")
++        endif()
++      endforeach()
++    endif()
++    # The output is a make rule: "sysheaders-scan.o: <dep> <dep> \<newline> <dep> ..."
++    string(REGEX REPLACE "[^ \n]*\\.o:" " " deps "${deps}")
++    string(REPLACE "\\\n" " " deps "${deps}")
++    separate_arguments(deps UNIX_COMMAND "${deps}")
++    list(REMOVE_DUPLICATES deps)
++    # The absolute paths are the scanned file and the headers of the other directories.
++    # COPY_FILE copies the content of symbolic links, which might point outside of the directory.
++    foreach(header IN LISTS deps)
++      if(NOT IS_ABSOLUTE "${header}")
++        get_filename_component(header_dir "${dest}/${header}" DIRECTORY)
++        file(MAKE_DIRECTORY "${header_dir}")
++        file(COPY_FILE "${root}/${header}" "${dest}/${header}")
++      endif()
++    endforeach()
++    foreach(dir IN LISTS c_dirs)
++      file(RELATIVE_PATH rel "${root}" "${dir}")
++      if(IS_DIRECTORY "${dest}/${rel}")
++        list(APPEND c_incl "${dest_name}/${rel}")
++      endif()
++    endforeach()
++  endif()
++
++  string(REPLACE ";" ":" cxx_incl "${cxx_incl}")
++  string(REPLACE ";" ":" c_incl "${c_incl}")
++  set(ROOT_BUNDLED_SYSTEM_HEADERS_KEY "${key}" CACHE INTERNAL "")
++  set(ROOT_BUNDLED_SYSTEM_HEADERS_CXX_INCL "${cxx_incl}" CACHE INTERNAL "")
++  set(ROOT_BUNDLED_SYSTEM_HEADERS_C_INCL "${c_incl}" CACHE INTERNAL "")
++  set(CLING_BUNDLED_CXX_INCL "${cxx_incl}" PARENT_SCOPE)
++  set(CLING_BUNDLED_C_INCL "${c_incl}" PARENT_SCOPE)
++endfunction()
+diff --git a/core/metacling/test/CMakeLists.txt b/core/metacling/test/CMakeLists.txt
+index eaec1bfd31..15fab3c12c 100644
+--- a/core/metacling/test/CMakeLists.txt
++++ b/core/metacling/test/CMakeLists.txt
+@@ -35,3 +35,11 @@ ROOT_ADD_GTEST(TClingLoadUnloadFile TClingLoadUnloadFileTests.cxx LIBRARIES Core
+ if(pyroot)
+   ROOT_ADD_PYUNITTEST(MetaClingTests MetaClingTests.py)
+ endif()
++
++# The C++ and the C library headers come from the bundle in etc/cling/sysheaders.
++if(bundle_system_headers)
++  ROOT_ADD_TEST(core-metacling-bundledSystemHeaders
++                COMMAND $<TARGET_FILE:root.exe> -l -b -q ${CMAKE_CURRENT_SOURCE_DIR}/bundledSystemHeaders.C
++                PASSREGEX "-cxx-isystem\n[^\n]*/etc/cling/sysheaders/.*-extern-c-isystem\n[^\n]*/etc/cling/sysheaders/"
++                FAILREGEX "error|Warning in <TCling::CheckSystemHeaders>")
++endif()
+diff --git a/core/metacling/test/bundledSystemHeaders.C b/core/metacling/test/bundledSystemHeaders.C
+new file mode 100644
+index 0000000000..4589e6c8ff
+--- /dev/null
++++ b/core/metacling/test/bundledSystemHeaders.C
+@@ -0,0 +1,22 @@
++// Checks that the interpreter parses the standard library headers bundled with it (build
++// option bundle_system_headers), also those that are not part of a C++ module, and prints
++// its include path, which the test checks for the bundled directories.
++
++#include "TInterpreter.h"
++#include "TString.h"
++
++#include <iostream>
++
++int bundledSystemHeaders()
++{
++   int failures = 0;
++   for (const char *header : {"shared_mutex", "sys/socket.h"}) {
++      if (!gInterpreter->Declare(TString::Format("#include <%s>", header))) {
++         std::cerr << "cannot include <" << header << ">\n";
++         ++failures;
++      }
++   }
++   std::cout << std::flush;
++   gInterpreter->ProcessLine(".I");
++   return failures;
++}
+diff --git a/interpreter/CMakeLists.txt b/interpreter/CMakeLists.txt
+index 8f6b06bd51..9f99a9c2e9 100644
+--- a/interpreter/CMakeLists.txt
++++ b/interpreter/CMakeLists.txt
+@@ -472,6 +472,17 @@ if (builtin_cling)
+     string(APPEND CMAKE_CXX_FLAGS " -fPIC")
+     string(APPEND CMAKE_C_FLAGS " -fPIC")
+   endif(LLVM_ENABLE_PIC AND NOT MSVC)
++  # Copy the standard library headers next to the interpreter; cling's
++  # CMakeLists.txt turns CLING_BUNDLED_{CXX,C}_INCL into search paths.
++  if(bundle_system_headers)
++    if(WIN32)
++      message(FATAL_ERROR "The option bundle_system_headers is not supported on Windows")
++    endif()
++    include(${CMAKE_SOURCE_DIR}/cmake/modules/RootBundleSystemHeaders.cmake)
++    ROOT_BUNDLE_SYSTEM_HEADERS()
++    install(DIRECTORY ${CMAKE_BINARY_DIR}/etc/cling/sysheaders/
++            DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/cling/sysheaders)
++  endif()
+   # Avoid cling being installed under ROOTSYS/include.
+   set(CLING_ROOT_BUILD ON)
+   # ROOT only consumes the cling libraries (see CLING_LIBRARIES); skip the
+@@ -494,6 +505,9 @@ if (builtin_cling)
+     endif()
+   endif()
+ else()
++  if(bundle_system_headers)
++    message(FATAL_ERROR "The option bundle_system_headers requires builtin_cling")
++  endif()
+   set(Cling_DIR ${LLVM_BINARY_DIR}/lib/cmake/cling/)
+   find_package(Cling REQUIRED CONFIG PATHS ${Cling_DIR} "${Cling_DIR}/lib/cmake/cling" "${Cling_DIR}/cmake" NO_DEFAULT_PATH)
+   find_package(Clang REQUIRED CONFIG PATHS ${Cling_DIR} "${Cling_DIR}/lib/cmake/clang" "${Cling_DIR}/cmake" NO_DEFAULT_PATH)
+diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
+index 617c833142..1a582f7ef6 100644
+--- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
++++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
+@@ -51,6 +51,7 @@
+ #include "llvm/Target/TargetOptions.h"
+ #include "llvm/TargetParser/Host.h"
+ 
++#include <algorithm>
+ #include <cstdio>
+ #include <cstdlib>
+ #include <ctime>
+@@ -199,6 +200,36 @@ namespace {
+ 
+ #endif
+ 
++#if defined(CLING_BUNDLED_CXX_INCL) || defined(CLING_BUNDLED_C_INCL)
++  ///\brief Resolves the ':'-separated directories \p RelPaths of standard
++  /// library headers that were bundled with the interpreter at build time,
++  /// relative to \p llvmdir. Returns false, leaving \p Dirs empty, if any of
++  /// them does not exist.
++  static bool GetBundledSystemDirs(llvm::StringRef RelPaths,
++                                   const char* llvmdir,
++                                   llvm::SmallVectorImpl<std::string>& Dirs,
++                                   bool Verbose) {
++    if (!llvmdir)
++      return false;
++    llvm::SmallVector<llvm::StringRef, 4> Rels;
++    RelPaths.split(Rels, ':', -1, /*KeepEmpty=*/false);
++    for (llvm::StringRef Rel : Rels) {
++      llvm::SmallString<512> Dir(llvmdir);
++      llvm::sys::path::append(Dir, Rel);
++      llvm::sys::path::remove_dots(Dir, /*remove_dot_dot=*/true);
++      if (!llvm::sys::fs::is_directory(Dir)) {
++        if (Verbose)
++          cling::log() << "Bundled system headers not found in '" << Dir
++                       << "', using the ones of the system\n";
++        Dirs.clear();
++        return false;
++      }
++      Dirs.push_back(Dir.str().str());
++    }
++    return !Dirs.empty();
++  }
++#endif
++
+   static std::string getResourceDir(const char* llvmdir) {
+     if (!llvmdir) {
+       // FIXME: The first arg really does need to be argv[0] on FreeBSD.
+@@ -305,6 +336,26 @@ namespace {
+ 
+         SmallString<2048> buffer;
+ 
++  #ifdef CLING_BUNDLED_CXX_INCL
++        // The C++ standard library headers that the modules and the PCH were
++        // built from were copied next to the interpreter at build time. They
++        // are the only ones consistent with what was serialized there, so
++        // prefer them over whatever compiler is installed.
++        {
++          llvm::SmallVector<std::string, 4> Dirs;
++          if (GetBundledSystemDirs(CLING_BUNDLED_CXX_INCL, llvmdir, Dirs,
++                                   Verbose)) {
++            if (Verbose)
++              cling::log() << "Using the bundled C++ headers:\n";
++            for (std::string& Dir : Dirs) {
++              if (Verbose)
++                cling::log() << "  " << Dir << "\n";
++              sArguments.addArgument("-cxx-isystem", std::move(Dir));
++            }
++          }
++        }
++  #endif
++
+   #ifdef _LIBCPP_VERSION
+         // Try to use a version of clang that is located next to cling
+         // in case cling was built with a new/custom libc++
+@@ -313,7 +364,7 @@ namespace {
+         llvm::sys::path::append(buffer, "clang");
+         clang.assign(&buffer[0], buffer.size());
+ 
+-        if (llvm::sys::fs::is_regular_file(clang)) {
++        if (sArguments.empty() && llvm::sys::fs::is_regular_file(clang)) {
+           if (!opts.StdLib) {
+   #if defined(_LIBCPP_VERSION)
+             clang.append(" -stdlib=libc++");
+@@ -435,6 +486,38 @@ namespace {
+     }
+   }
+ 
++#ifdef CLING_BUNDLED_C_INCL
++  ///\brief Puts the C library headers that were bundled with the interpreter
++  /// in front of the C library directories of the toolchain (and after
++  /// clang's resource directory, as for any C library). The latter stay in
++  /// the search path for the headers that were not bundled, as on many systems
++  /// they also hold the headers of other libraries.
++  static void AddBundledCSystemDirs(clang::HeaderSearchOptions& HSOpts,
++                                    const char* llvmdir, bool Verbose) {
++    if (!HSOpts.UseStandardSystemIncludes)
++      return;
++    llvm::SmallVector<std::string, 4> Dirs;
++    if (!GetBundledSystemDirs(CLING_BUNDLED_C_INCL, llvmdir, Dirs, Verbose))
++      return;
++    auto& Entries = HSOpts.UserEntries;
++    auto Pos = std::find_if(Entries.begin(), Entries.end(),
++                            [](const HeaderSearchOptions::Entry& E) {
++                              return E.Group == frontend::ExternCSystem;
++                            });
++    if (Verbose)
++      cling::log() << "Using the bundled C headers:\n";
++    for (const std::string& Dir : Dirs) {
++      if (Verbose)
++        cling::log() << "  " << Dir << "\n";
++      Pos = Entries.insert(Pos, HeaderSearchOptions::Entry(
++                                    Dir, frontend::ExternCSystem,
++                                    /*IsFramework=*/false,
++                                    /*IgnoreSysRoot=*/true));
++      ++Pos;
++    }
++  }
++#endif
++
+   static void SetClingCustomLangOpts(LangOptions& Opts,
+                                      const CompilerOptions& CompilerOpts) {
+     Opts.EmitAllDecls = 0; // Otherwise if PCH attached will codegen all decls.
+@@ -1552,6 +1635,11 @@ namespace {
+     // But in general we'll happily go on.
+     Diags->Reset();
+ 
++#ifdef CLING_BUNDLED_C_INCL
++    AddBundledCSystemDirs(InvocationPtr->getHeaderSearchOpts(), LLVMDir,
++                          COpts.Verbose);
++#endif
++
+     // Create and setup a compiler instance.
+     std::unique_ptr<CompilerInstance> CI(new CompilerInstance(std::move(InvocationPtr)));
+     CI->setDiagnostics(Diags.get()); // Diags is ref-counted
+diff --git a/interpreter/cling/lib/Interpreter/CMakeLists.txt b/interpreter/cling/lib/Interpreter/CMakeLists.txt
+index 0474f07d98..4294c477a3 100644
+--- a/interpreter/cling/lib/Interpreter/CMakeLists.txt
++++ b/interpreter/cling/lib/Interpreter/CMakeLists.txt
+@@ -340,6 +340,22 @@ else()
+     ")
+ endif()
+ 
++# Standard library headers bundled with the interpreter (ROOT's option
++# bundle_system_headers): directories relative to the LLVM directory passed
++# to the interpreter (etc/cling in ROOT), separated by ':'.
++if (CLING_BUNDLED_CXX_INCL)
++  file(APPEND ${CMAKE_CURRENT_BINARY_DIR}/cling-compiledata.h.in
++    "
++    #define CLING_BUNDLED_CXX_INCL \"${CLING_BUNDLED_CXX_INCL}\"
++  ")
++endif()
++if (CLING_BUNDLED_C_INCL)
++  file(APPEND ${CMAKE_CURRENT_BINARY_DIR}/cling-compiledata.h.in
++    "
++    #define CLING_BUNDLED_C_INCL \"${CLING_BUNDLED_C_INCL}\"
++  ")
++endif()
++
+ # Make sure this goes last so so we can pick up any changes that occurred
+ # Also means cling-compiledata.h.in should be edited never cling-compiledata.h
+ 
+-- 
+2.47.1
+
