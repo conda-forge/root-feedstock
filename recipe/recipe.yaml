@@ -83,6 +83,14 @@ outputs:
           - LICENSE
           - README/**
     requirements:
+      # LLVM is linked statically into libCling, nothing in root_base links
+      # libomp, and gtest is only for the optional ROOT_CONDA_RUN_GTESTS build
+      ignore_run_exports:
+        by_name:
+          - libllvm${{ (clang_version | split('.'))[0] }}
+          - llvm-openmp
+          - _openmp_mutex
+          - gtest
       build:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
@@ -243,6 +251,36 @@ outputs:
           - if: not (osx and arm64) and build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
 
+    about:
+      # Besides ROOT itself (LGPL-2.1-or-later), root_base contains MathMore
+      # (GPL-2.0-or-later), a few GPL-3.0-or-later tutorials, clad (LGPL-3.0),
+      # civetweb, JSROOT and RenderCore (MIT), d3 (ISC), OpenUI5 and its
+      # third-party components (see openui5-THIRDPARTY.txt), the GNU FreeFont
+      # (GPL-3.0-or-later WITH Font-exception-2.0), TeX Gyre (GUST Font
+      # License), Droid (Apache-2.0), STIX and Liberation fonts and atlases
+      # rendered from them (OFL-1.1), Microsoft's core fonts (under their EULA,
+      # fonts/LICENSE), and LLVM/Clang, statically linked, and clang's resource
+      # headers (Apache-2.0 WITH LLVM-exception).
+      license: LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND BSD-3-Clause AND Unicode-3.0 AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception
+      license_file:
+        - root-source/LICENSE
+        - root-source/LGPL2_1.txt
+        - licenses/GPL-2.0-or-later.txt
+        - licenses/GPL-3.0-or-later.txt
+        - licenses/LGPL-3.0-only.txt
+        - licenses/Font-exception-2.0.txt
+        - root-source/fonts/MANIFEST-TeX-Gyre-Heros.txt
+        - root-source/fonts/LICENSE
+        - licenses/MIT.txt
+        - licenses/ISC.txt
+        - licenses/BSD-3-Clause.txt
+        - licenses/Unicode-3.0.txt
+        - licenses/OFL-1.1.txt
+        - licenses/Apache-2.0.txt
+        - licenses/LLVM-exception.txt
+        - openui5-LICENSE.txt
+        - openui5-THIRDPARTY.txt
+
   - package:
       name: root
     requirements:
@@ -306,8 +344,10 @@ outputs:
           - exit 0
 
 about:
-  license: LGPL-2.1-only
-  license_file: root-source/LICENSE
+  license: LGPL-2.1-or-later
+  license_file:
+    - root-source/LICENSE
+    - root-source/LGPL2_1.txt
   summary: |
     ROOT is a unified software package for the storage, processing, and analysis of scientific data: from its
     acquisition to the final visualization in form of highly customizable, publication-ready plots. It is reliable,
