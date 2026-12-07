@@ -67,7 +67,7 @@ pin_run_as_build:
     min_pin: x.x
     max_pin: x.x
 pythia8:
-- '8.312'
+- '8.318'
 python:
 - 3.12.* *_cpython
 root_cxx_std:
