@@ -9,7 +9,7 @@ c_stdlib:
 c_stdlib_version:
 - '11.0'
 cfitsio:
-- 4.6.4
+- 4.7.0
 channel_sources:
 - conda-forge
 channel_targets:
@@ -67,7 +67,7 @@ pin_run_as_build:
     min_pin: x.x
     max_pin: x.x
 pythia8:
-- '8.312'
+- '8.318'
 python:
 - 3.14.* *_cp314
 root_cxx_std:
