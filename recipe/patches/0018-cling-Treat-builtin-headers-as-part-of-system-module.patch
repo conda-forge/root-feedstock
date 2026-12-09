@@ -14,10 +14,10 @@ any module built at run time that includes <stdint.h> fails with
  1 file changed, 10 insertions(+)
 
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index 936ca88611..1e20a4ccc7 100644
+index 5e1ece96..af12c885 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-@@ -1422,6 +1422,16 @@ namespace {
+@@ -1475,6 +1475,16 @@ namespace {
        // a lot of work as it needs fixing rootcling. See RE-0003.
        argvCompile.push_back("-Xclang");
        argvCompile.push_back("-fno-validate-pch");
