@@ -81,7 +81,6 @@ CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_openui5=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_pcre=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_tbb=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_unuran=OFF")
-CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_vc=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_vdt=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_xrootd=OFF")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_xxhash=OFF")
@@ -116,7 +115,6 @@ fi
 # Cross compilation options
 if [[ "${target_platform}" != "${build_platform}" ]]; then
     CMAKE_PLATFORM_FLAGS+=("-Dfound_urandom=ON")
-    CMAKE_PLATFORM_FLAGS+=("-DTARGET_ARCHITECTURE=generic")  # for Vc
     # FIXME: This is a hack...
     CMAKE_PLATFORM_FLAGS+=("-Druntime_cxxmodules=OFF")
 

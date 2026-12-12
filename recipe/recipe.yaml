@@ -76,7 +76,6 @@ outputs:
         - sed
         - make
         - ninja
-        - zeromq
         - if: unix
           then: gnuconfig
         - if: build_platform != target_platform
@@ -138,7 +137,6 @@ outputs:
         - sqlite
         - tbb
         - tbb-devel
-        - vector-classes
         - vdt
         - python
         # TPython and PyMVA link an embedded interpreter (Python3::Python), not
@@ -153,14 +151,6 @@ outputs:
         - zlib
         - zstd
         - llvm ${{ clang_version }}.* ${{ clang_patches_version }}*
-        # Required for roofit_multiprocess
-        - cppzmq
-        # Required zmq_ppoll API added in v4.3.5
-        - zeromq
-        # Need to request drafts API
-        # Note that zeromq and zeromq * drafts_* are both required
-        # c.f. https://github.com/conda-forge/root-feedstock/pull/292#discussion_r2334082389
-        - zeromq * drafts_*
         - llvm-openmp ${{ clang_version }}.*
         - llvmdev ${{ clang_version }}.* ${{ clang_patches_version }}*
         - clangdev ${{ clang_version }}.* ${{ clang_patches_version }}*
