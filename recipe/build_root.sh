@@ -1,6 +1,13 @@
 #!/bin/bash
 set -x
 
+# ROOT compiles its Python files a second time with "python -O -m py_compile".
+# That imports standard library modules with -O, and Python then writes their
+# optimised bytecode (.opt-1.pyc) into $PREFIX, where it would be packaged with
+# ROOT although it belongs to Python. This stops those writes; py_compile still
+# writes ROOT's own bytecode.
+export PYTHONDONTWRITEBYTECODE=1
+
 # rebuild afterimage ./configure script after patch
 cp $BUILD_PREFIX/share/gnuconfig/config.* root-source/graf2d/asimage/src/libAfterImage
 (cd root-source/graf2d/asimage/src/libAfterImage; autoconf)
