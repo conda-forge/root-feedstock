@@ -1,5 +1,5 @@
 // The interpreter must see the flags ROOT is compiled with on macOS, which
-// build_root.sh passes with ROOT_CLING_EXTRA_ARGS (patch 0033): conda-forge's
+// build_root.sh passes with ROOT_CLING_EXTRA_ARGS (patch 0018): conda-forge's
 // libc++ is newer than the deployment target, so its availability annotations
 // must be disabled as for ROOT's own code, and the deployment target must be
 // the build's rather than the one LLVM was built for.

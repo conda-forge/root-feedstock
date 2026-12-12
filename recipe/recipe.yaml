@@ -35,49 +35,49 @@ source:
     patches:
       - if: build_platform != target_platform
         then:
-          - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
+          - patches/0001-HACK-Support-overriding-triplet-used-by-cling.patch
       - if: osx
         then:
-          - patches/0004-Avoid-linking-TPython-against-libPython.patch
-      - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
+          - patches/0002-Avoid-linking-TPython-against-libPython.patch
+      - patches/0003-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
       # Backports of changes proposed upstream (each patch names its PR); drop each
-      # once it is in a release. 0011 is root-project/root#24470.
+      # once it is in a release. 0003 is root-project/root#24470.
       # root-project/root#24419 (merged): install only the parts of openui5 ROOT uses
-      - patches/0017-openui5-Install-only-the-parts-ROOT-uses.patch
-      - patches/0018-openui5-Also-remove-unused-bootstraps-and-editor-mod.patch
-      - patches/0019-openui5-Test-that-referenced-openui5-modules-exist.patch
+      - patches/0004-openui5-Install-only-the-parts-ROOT-uses.patch
+      - patches/0005-openui5-Also-remove-unused-bootstraps-and-editor-mod.patch
+      - patches/0006-openui5-Test-that-referenced-openui5-modules-exist.patch
       # root-project/root#24451 (merged): keep Pythia8's headers out of the C++ modules
-      - patches/0020-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
+      - patches/0007-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
       # root-project/root#24432 (merged): let clad use a native clad-tblgen when cross-compiling
-      - patches/0022-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
+      - patches/0008-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
       # root-project/root#24471: bundle the C/C++ standard library headers the
       # modules are built from, and warn when the system headers found at
-      # runtime differ from them; 0025 (a follow-up, not yet a PR) also bundles
+      # runtime differ from them; 0011 (a follow-up, not yet a PR) also bundles
       # the C headers of the macOS SDK
-      - patches/0023-cling-Optionally-bundle-the-system-headers.patch
-      - patches/0024-metacling-Warn-when-system-headers-drift-from-module.patch
-      - patches/0025-cling-Also-bundle-the-macOS-SDK-s-C-headers.patch
+      - patches/0009-cling-Optionally-bundle-the-system-headers.patch
+      - patches/0010-metacling-Warn-when-system-headers-drift-from-module.patch
+      - patches/0011-cling-Also-bundle-the-macOS-SDK-s-C-headers.patch
       # Link and initialise only the LLVM targets in ROOT_CLING_TARGET (Native)
       # rather than every backend of conda-forge's LLVM: libCling 206 -> 119 MB
-      - patches/0026-cling-Initialize-only-the-LLVM-targets-cling-links-a.patch
-      - patches/0027-cppinterop-Initialize-only-the-LLVM-targets-CppInter.patch
-      - patches/0028-cmake-Restrict-the-targets-of-an-external-LLVM-to-RO.patch
+      - patches/0012-cling-Initialize-only-the-LLVM-targets-cling-links-a.patch
+      - patches/0013-cppinterop-Initialize-only-the-LLVM-targets-CppInter.patch
+      - patches/0014-cmake-Restrict-the-targets-of-an-external-LLVM-to-RO.patch
       # Export only cling's and TCling's entry points from libCling on macOS
       # too (on Linux it already uses a version script), so that LLVM's symbols
       # cannot clash with another LLVM in the process (e.g. numba's), and check
       # it in the post-install test project
-      - patches/0029-core-Restrict-the-symbols-exported-by-libCling-on-ma.patch
-      - patches/0030-test-Check-that-the-installed-libCling-exports-no-LL.patch
-      - patches/0032-core-Export-only-cling-s-runtime-API-from-libCling.patch
+      - patches/0015-core-Restrict-the-symbols-exported-by-libCling-on-ma.patch
+      - patches/0016-test-Check-that-the-installed-libCling-exports-no-LL.patch
+      - patches/0017-core-Export-only-cling-s-runtime-API-from-libCling.patch
       # ROOT_CLING_EXTRA_ARGS: arguments baked into rootcling and the interpreter,
       # which build_root.sh uses on macOS instead of patching three places
-      - patches/0033-core-Add-ROOT_CLING_EXTRA_ARGS-for-arguments-of-root.patch
+      - patches/0018-core-Add-ROOT_CLING_EXTRA_ARGS-for-arguments-of-root.patch
       # -Dforbid_downloads: fail instead of downloading any archive that is not
-      # provided as a source above, e.g. after a ROOT version bump (0035, on
-      # top of the list of external projects from 0034)
-      - patches/0034-cmake-collect-external-projects-and-print-their-URLs.patch
-      - patches/0035-cmake-Add-the-forbid-downloads-option.patch
-      - patches/0036-cmake-Check-ADAPTIVE-CPP-SOURCE-DIR-before-the-conne.patch
+      # provided as a source above, e.g. after a ROOT version bump (0020, on
+      # top of the list of external projects from 0019)
+      - patches/0019-cmake-collect-external-projects-and-print-their-URLs.patch
+      - patches/0020-cmake-Add-the-forbid-downloads-option.patch
+      - patches/0021-cmake-Check-ADAPTIVE-CPP-SOURCE-DIR-before-the-conne.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
@@ -309,7 +309,7 @@ outputs:
           - root -l -b -q -x test.cpp++
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <Python.h>')\""
           # Headers outside the std module must match the ones it was built
-          # from (patch 0023), and no drift warning is expected (patch 0024)
+          # from (patch 0009), and no drift warning is expected (patch 0010)
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <latch>\\n#include <barrier>\\n#include <print>')\""
           - test -d "${PREFIX}/etc/cling/sysheaders"
           - if: osx
@@ -331,7 +331,7 @@ outputs:
       # LLVM/Clang, statically linked,
       # and clang's resource headers (Apache-2.0 WITH LLVM-exception), and the
       # C/C++ standard library headers its C++ modules are built from (patch
-      # 0023): libstdc++, glibc and Linux kernel headers on Linux; libc++ and
+      # 0009): libstdc++, glibc and Linux kernel headers on Linux; libc++ and
       # the C headers of the macOS SDK on macOS.
       license: ${{ "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause" if linux else "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC AND CMU-Mach" }}
       license_file:
@@ -398,9 +398,9 @@ outputs:
         script:
           # Unlike root_base's, this environment activates the compiler, which
           # on macOS selects a newer SDK than the build's: clang's builtin
-          # headers must still resolve (patch 0011), the C headers must come
-          # from the bundled SDK of the build (patch 0023) and the SDK must not
-          # be reported as drifted (patch 0024)
+          # headers must still resolve (patch 0003), the C headers must come
+          # from the bundled SDK of the build (patch 0009) and the SDK must not
+          # be reported as drifted (patch 0010)
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
           - python test_system_headers.py
           - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
@@ -434,7 +434,7 @@ outputs:
           - cmake --build post-install
           - ctest --test-dir post-install --output-on-failure
           # Every openui5 module ROOT's web GUIs reference survived the trimming
-          # of root-openui5 (patch 0019)
+          # of root-openui5 (patch 0006)
           - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -DUI5_DIR="${PREFIX}/ui5" -DJSROOT_DIR="${PREFIX}/js/modules" -P root-source/builtins/openui5/CheckOpenUI5.cmake
 
   - package:
@@ -493,7 +493,7 @@ outputs:
       script:
         - mkdir -p "${PREFIX}/ui5/distribution"
         - cmake -E chdir "${PREFIX}/ui5/distribution" cmake -E tar xf "${SRC_DIR}/root-downloads/openui5-runtime-${{ openui5_version }}.zip"
-        # Keep only what ROOT's web GUIs use, with the script added by patches 0017 and 0018
+        # Keep only what ROOT's web GUIs use, with the script added by patches 0004 and 0005
         - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -P "${SRC_DIR}/root-source/builtins/openui5/TrimOpenUI5.cmake"
         - cp "${PREFIX}/ui5/distribution/LICENSE.txt" "${SRC_DIR}/openui5-LICENSE.txt"
         - cp "${PREFIX}/ui5/distribution/THIRDPARTY.txt" "${SRC_DIR}/openui5-THIRDPARTY.txt"
