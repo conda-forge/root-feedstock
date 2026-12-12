@@ -35,6 +35,12 @@ source:
       - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
       - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
       - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
+      # Backports of changes proposed upstream (each patch names its PR); drop each
+      # once it is in a release. 0011 is root-project/root#24470.
+      # root-project/root#24419 (merged): install only the parts of openui5 ROOT uses
+      - patches/0017-openui5-Install-only-the-parts-ROOT-uses.patch
+      - patches/0018-openui5-Also-remove-unused-bootstraps-and-editor-mod.patch
+      - patches/0019-openui5-Test-that-referenced-openui5-modules-exist.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
@@ -94,6 +100,8 @@ outputs:
         exclude:
           - LICENSE
           - README/**
+          # Packaged once, as noarch, in root-openui5
+          - ui5/distribution/**
     requirements:
       build:
         - ${{ compiler('c') }}
@@ -188,6 +196,7 @@ outputs:
         - clangdev ${{ clang_version }}.* ${{ clang_patches_version }}*
       run:
         - root_cxx_standard ==${{ root_cxx_std }}
+        - ${{ pin_subpackage('root-openui5', exact=True) }}
         - python
         - libpython
         - numpy
@@ -282,6 +291,56 @@ outputs:
           - "root -b -l -q -x \"${PREFIX}/tutorials/analysis/tree/run_h1analysis.C\""
           - root -l -b -q -x test.cpp++
           - "jupyter-kernelspec list | grep ' root '"
+
+  - package:
+      name: root-openui5
+      version: ${{ openui5_version }}
+    build:
+      noarch: generic
+      # Identical in every job; the ROOT version in the string keeps the files
+      # of different ROOT releases, which may trim differently, apart.
+      string: root${{ tag_name | replace("-", "") }}_${{ build_number }}
+      variant:
+        # conda-smithy splits CI jobs only by the variant keys that every
+        # output uses; see root_cxx_standard below.
+        use_keys:
+          - python
+          - root_cxx_std
+      script:
+        - mkdir -p "${PREFIX}/ui5/distribution"
+        - cmake -E chdir "${PREFIX}/ui5/distribution" cmake -E tar xf "${SRC_DIR}/root-downloads/openui5-runtime-${{ openui5_version }}.zip"
+        # Keep only what ROOT's web GUIs use, with the script added by patches 0017 and 0018
+        - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -P "${SRC_DIR}/root-source/builtins/openui5/TrimOpenUI5.cmake"
+        - cp "${PREFIX}/ui5/distribution/LICENSE.txt" "${SRC_DIR}/openui5-LICENSE.txt"
+        - cp "${PREFIX}/ui5/distribution/THIRDPARTY.txt" "${SRC_DIR}/openui5-THIRDPARTY.txt"
+    requirements:
+      build:
+        - cmake
+    tests:
+      - package_contents:
+          files:
+            exists:
+              - ui5/distribution/resources/sap-ui-core.js
+              - ui5/distribution/resources/sap/m/library-preload.js
+              - ui5/distribution/resources/sap/ui/core/themes/sap_fiori_3/library.css
+            not_exists:
+              - ui5/distribution/resources/**/*-dbg.js
+              - ui5/distribution/resources/**/*.map
+    about:
+      # OpenUI5 itself, and the third-party components in THIRDPARTY.txt that
+      # survive the trimming (KLayJS, EPL-1.0, does not; JSON in JS is in the
+      # public domain)
+      license: Apache-2.0 AND MIT AND BSD-3-Clause AND ISC AND Unicode-3.0
+      license_file:
+        - openui5-LICENSE.txt
+        - openui5-THIRDPARTY.txt
+        - licenses/MIT.txt
+        - licenses/BSD-3-Clause.txt
+        - licenses/ISC.txt
+        - licenses/Unicode-3.0.txt
+      summary: The parts of the OpenUI5 runtime that ROOT's web-based GUIs use
+      homepage: https://openui5.org/
+      repository: https://github.com/UI5/openui5
 
   - package:
       name: root_cxx_standard
