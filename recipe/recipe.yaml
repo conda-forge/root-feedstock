@@ -128,7 +128,8 @@ outputs:
       prefix_detection:
         ignore:
           - lib/*.pcm
-          - if: aarch64
+          # The only PCH is in cross builds, where runtime C++ modules are off
+          - if: build_platform != target_platform
             then: etc/allDict.cxx.pch
       files:
         include:
@@ -308,7 +309,7 @@ outputs:
             then:
               - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <sys/socket.h>\\n#include <netinet/in.h>\\n#include <poll.h>')\""
           - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
-          - if: not (osx and arm64) and build_platform == target_platform
+          - if: build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
 
   - package:
