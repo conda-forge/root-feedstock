@@ -22,8 +22,8 @@ jobs:
       max-parallel: 50
       matrix:
         include:
-          - CONFIG: linux_64_python3.11.____cpythonroot_cxx_std20
-            CONFIG_SHORT: linux_64_python3.11.____cpythonroot_cxx_std20
+          - CONFIG: linux_64_python3.11.____cpython
+            CONFIG_SHORT: linux_64_python3.11.____cpython
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -35,8 +35,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-latest']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_64_python3.11.____cpythonroot_cxx_std23
-            CONFIG_SHORT: linux_64_python3.11.____cpythonroot_cxx_std23
+          - CONFIG: linux_64_python3.12.____cpython
+            CONFIG_SHORT: linux_64_python3.12.____cpython
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -48,8 +48,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-latest']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_64_python3.12.____cpythonroot_cxx_std20
-            CONFIG_SHORT: linux_64_python3.12.____cpythonroot_cxx_std20
+          - CONFIG: linux_64_python3.13.____cp313
+            CONFIG_SHORT: linux_64_python3.13.____cp313
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -61,8 +61,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-latest']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_64_python3.12.____cpythonroot_cxx_std23
-            CONFIG_SHORT: linux_64_python3.12.____cpythonroot_cxx_std23
+          - CONFIG: linux_64_python3.14.____cp314
+            CONFIG_SHORT: linux_64_python3.14.____cp314
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -74,60 +74,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-latest']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_64_python3.13.____cp313root_cxx_std20
-            CONFIG_SHORT: linux_64_python3.13.____cp313root_cxx_std20
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_64_python3.13.____cp313root_cxx_std23
-            CONFIG_SHORT: linux_64_python3.13.____cp313root_cxx_std23
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_64_python3.14.____cp314root_cxx_std20
-            CONFIG_SHORT: linux_64_python3.14.____cp314root_cxx_std20
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_64_python3.14.____cp314root_cxx_std23
-            CONFIG_SHORT: linux_64_python3.14.____cp314root_cxx_std23
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.11.____cpythonroot_cxx_std20
-            CONFIG_SHORT: linux_aarch64_python3.11.____cpythonroot_hecd6d0b1
+          - CONFIG: linux_aarch64_python3.11.____cpython
+            CONFIG_SHORT: linux_aarch64_python3.11.____cpython
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -139,8 +87,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-24.04-arm']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.11.____cpythonroot_cxx_std23
-            CONFIG_SHORT: linux_aarch64_python3.11.____cpythonroot_h41aa9be9
+          - CONFIG: linux_aarch64_python3.12.____cpython
+            CONFIG_SHORT: linux_aarch64_python3.12.____cpython
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -152,8 +100,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-24.04-arm']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.12.____cpythonroot_cxx_std20
-            CONFIG_SHORT: linux_aarch64_python3.12.____cpythonroot_h641436f3
+          - CONFIG: linux_aarch64_python3.13.____cp313
+            CONFIG_SHORT: linux_aarch64_python3.13.____cp313
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -165,8 +113,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-24.04-arm']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.12.____cpythonroot_cxx_std23
-            CONFIG_SHORT: linux_aarch64_python3.12.____cpythonroot_h4f8b5f76
+          - CONFIG: linux_aarch64_python3.14.____cp314
+            CONFIG_SHORT: linux_aarch64_python3.14.____cp314
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -178,60 +126,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-24.04-arm']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.13.____cp313root_cxx_std20
-            CONFIG_SHORT: linux_aarch64_python3.13.____cp313root_cxx_std20
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-24.04-arm']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.13.____cp313root_cxx_std23
-            CONFIG_SHORT: linux_aarch64_python3.13.____cp313root_cxx_std23
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-24.04-arm']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.14.____cp314root_cxx_std20
-            CONFIG_SHORT: linux_aarch64_python3.14.____cp314root_cxx_std20
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-24.04-arm']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_aarch64_python3.14.____cp314root_cxx_std23
-            CONFIG_SHORT: linux_aarch64_python3.14.____cp314root_cxx_std23
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-aarch64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-24.04-arm']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.11.____cpythonroot_cxx_std20
-            CONFIG_SHORT: linux_ppc64le_python3.11.____cpythonroot_h860ff3b1
+          - CONFIG: linux_ppc64le_python3.11.____cpython
+            CONFIG_SHORT: linux_ppc64le_python3.11.____cpython
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -243,8 +139,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-latest']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.11.____cpythonroot_cxx_std23
-            CONFIG_SHORT: linux_ppc64le_python3.11.____cpythonroot_h9dde2dfb
+          - CONFIG: linux_ppc64le_python3.12.____cpython
+            CONFIG_SHORT: linux_ppc64le_python3.12.____cpython
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -256,8 +152,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-latest']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.12.____cpythonroot_cxx_std20
-            CONFIG_SHORT: linux_ppc64le_python3.12.____cpythonroot_h10974a94
+          - CONFIG: linux_ppc64le_python3.13.____cp313
+            CONFIG_SHORT: linux_ppc64le_python3.13.____cp313
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True
@@ -269,60 +165,8 @@ jobs:
             resize_partitions: False
             runs_on: ['ubuntu-latest']
             tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.12.____cpythonroot_cxx_std23
-            CONFIG_SHORT: linux_ppc64le_python3.12.____cpythonroot_hd45d6beb
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.13.____cp313root_cxx_std20
-            CONFIG_SHORT: linux_ppc64le_python3.13.____cp313root_cxx_std20
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.13.____cp313root_cxx_std23
-            CONFIG_SHORT: linux_ppc64le_python3.13.____cp313root_cxx_std23
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.14.____cp314root_cxx_std20
-            CONFIG_SHORT: linux_ppc64le_python3.14.____cp314root_cxx_std20
-            DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
-            STORE_BUILD_ARTIFACTS: True
-            UPLOAD_PACKAGES: True
-            build_workspace_dir: build_artifacts
-            docker_run_args: 
-            free_disk_space: max
-            os: ubuntu
-            pagefile_size: 0
-            resize_partitions: False
-            runs_on: ['ubuntu-latest']
-            tools_install_dir: ~/miniforge3
-          - CONFIG: linux_ppc64le_python3.14.____cp314root_cxx_std23
-            CONFIG_SHORT: linux_ppc64le_python3.14.____cp314root_cxx_std23
+          - CONFIG: linux_ppc64le_python3.14.____cp314
+            CONFIG_SHORT: linux_ppc64le_python3.14.____cp314
             DOCKER_IMAGE: quay.io/condaforge/linux-anvil-x86_64:alma10
             STORE_BUILD_ARTIFACTS: True
             UPLOAD_PACKAGES: True

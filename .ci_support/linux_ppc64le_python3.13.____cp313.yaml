@@ -1,13 +1,13 @@
-MACOSX_SDK_VERSION:
-- '11.0'
+DOCKER_PLATFORM:
+- linux/amd64
 c_compiler:
-- clang
+- gcc
 c_compiler_version:
-- '20'
+- '*'
 c_stdlib:
-- macosx_deployment_target
+- sysroot
 c_stdlib_version:
-- '11.0'
+- '2.17'
 cfitsio:
 - 4.7.0
 channel_sources:
@@ -15,11 +15,13 @@ channel_sources:
 channel_targets:
 - conda-forge main
 cxx_compiler:
-- clangxx
+- gxx
 cxx_compiler_version:
-- '20'
+- '*'
 davix:
 - '0.8'
+docker_image:
+- quay.io/condaforge/linux-anvil-x86_64:alma10
 fftw:
 - '3'
 freetype:
@@ -40,6 +42,10 @@ libblas:
 - 3.9.* *netlib
 libcblas:
 - 3.9.* *netlib
+libcurl:
+- '8'
+libjpeg_turbo:
+- '3'
 liblzma_devel:
 - '5'
 libpng:
@@ -53,21 +59,19 @@ libxml2_devel:
 libxrootd_devel:
 - '6'
 lz4_c:
-- '1.10'
-macos_machine:
-- arm64-apple-darwin20.0.0
+- '1.11'
 numpy:
 - '2'
 openssl:
 - '3.5'
-pcre:
-- '8'
+pcre2:
+- '10.49'
 pin_run_as_build:
   python:
     min_pin: x.x
     max_pin: x.x
 pythia8:
-- '8.312'
+- '8.318'
 python:
 - 3.13.* *_cp313
 root_cxx_std:
@@ -75,19 +79,17 @@ root_cxx_std:
 sqlite:
 - '3'
 target_platform:
-- osx-arm64
+- linux-ppc64le
 tbb:
 - '2023'
 tbb_devel:
 - '2023'
 xxhash:
 - 0.8.3
-zeromq:
-- 4.3.5
 zip_keys:
 - - c_compiler_version
   - cxx_compiler_version
 zlib:
 - '1'
 zstd:
-- '1.5'
+- '1.6'
