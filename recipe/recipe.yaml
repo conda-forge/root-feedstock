@@ -131,7 +131,7 @@ outputs:
         # - mysql
         - nlohmann_json
         - openssl
-        - pcre
+        - pcre2
         # - postgresql
         - pythia8
         - sqlite
