@@ -1,0 +1,436 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sergey Linev <S.Linev@gsi.de>
+Date: Tue, 1 Dec 2026 14:48:58 +0100
+Subject: [PATCH] [cmake] collect external projects and print their URLs
+
+To simplify processing of files download just printout list of files.
+This let user download all required files by any alternative means and
+copy them to download directory.
+
+Upstream: https://github.com/root-project/root/pull/24453 (merged)
+---
+ CMakeLists.txt                                    | 15 +++++++++++++++
+ builtins/cfitsio/CMakeLists.txt                   |  2 ++
+ builtins/civetweb/CMakeLists.txt                  |  2 ++
+ builtins/fftw3/CMakeLists.txt                     |  2 ++
+ builtins/freetype/CMakeLists.txt                  |  2 ++
+ builtins/ftgl/CMakeLists.txt                      |  2 ++
+ builtins/gl2ps/CMakeLists.txt                     |  2 ++
+ builtins/gsl/CMakeLists.txt                       |  2 ++
+ builtins/gtest/CMakeLists.txt                     |  2 ++
+ builtins/jsroot/CMakeLists.txt                    |  2 ++
+ builtins/libgif/CMakeLists.txt                    |  2 ++
+ builtins/libjpeg/CMakeLists.txt                   |  2 ++
+ builtins/libpng/CMakeLists.txt                    |  8 +++++---
+ builtins/libtiff/CMakeLists.txt                   |  4 +++-
+ builtins/lz4/CMakeLists.txt                       |  4 +++-
+ builtins/lzma/CMakeLists.txt                      |  4 +++-
+ builtins/mathjax/CMakeLists.txt                   |  2 ++
+ builtins/nlohmann/CMakeLists.txt                  |  2 ++
+ builtins/openssl/CMakeLists.txt                   |  2 ++
+ builtins/openui5/CMakeLists.txt                   |  2 ++
+ builtins/pcre/CMakeLists.txt                      |  2 ++
+ builtins/rendercore/CMakeLists.txt                |  5 +++++
+ builtins/tbb/CMakeLists.txt                       |  2 ++
+ builtins/unuran/CMakeLists.txt                    |  5 ++++-
+ builtins/vdt/CMakeLists.txt                       |  2 ++
+ builtins/xrootd/CMakeLists.txt                    |  2 ++
+ builtins/xxhash/CMakeLists.txt                    |  3 +++
+ builtins/zlib/CMakeLists.txt                      |  2 ++
+ builtins/zstd/CMakeLists.txt                      |  2 ++
+ .../cling/tools/plugins/clad/CMakeLists.txt       |  3 +++
+ 30 files changed, 86 insertions(+), 7 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d586e9e861..7089bd50b3 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -771,6 +771,21 @@ if(asan)
+   sanitize_all_targets(${CMAKE_CURRENT_SOURCE_DIR})
+ endif()
+ 
++#---Printout all download URLs----------------------------------------------------------------------------------
++get_property(projlist GLOBAL PROPERTY ROOT_EXTERNAL_PROJECTS)
++if(projlist)
++  message(STATUS "Following packages will be downloaded to ${ROOT_DOWNLOAD_DIR} directory")
++  foreach(proj ${projlist})
++    ExternalProject_Get_Property(${proj} URL)
++    if(URL)
++      list(GET URL 0 url1)
++      message("       ${url1}")
++    endif()
++  endforeach()
++  message("")
++endif()
++
++
+ cmake_host_system_information(RESULT PROCESSOR QUERY PROCESSOR_DESCRIPTION)
+ 
+ message(STATUS "ROOT Configuration \n
+diff --git a/builtins/cfitsio/CMakeLists.txt b/builtins/cfitsio/CMakeLists.txt
+index ab9b9839a8..53e341c848 100644
+--- a/builtins/cfitsio/CMakeLists.txt
++++ b/builtins/cfitsio/CMakeLists.txt
+@@ -69,3 +69,5 @@ set_target_properties(CFITSIO::CFITSIO PROPERTIES
+     INTERFACE_INCLUDE_DIRECTORIES ${CFITSIO_INCLUDE_DIRS}
+     INTERFACE_LINK_LIBRARIES ZLIB::ZLIB
+ )
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_CFITSIO)
+diff --git a/builtins/civetweb/CMakeLists.txt b/builtins/civetweb/CMakeLists.txt
+index b3167f9eea..3f00c273e3 100644
+--- a/builtins/civetweb/CMakeLists.txt
++++ b/builtins/civetweb/CMakeLists.txt
+@@ -200,3 +200,5 @@ set(civetweb_INCLUDE_DIRS ${ROOT_CIVETWEB_PREFIX}/include PARENT_SCOPE)
+ set(civetweb_LIBRARIES ${ROOT_CIVETWEB_LIBRARY} PARENT_SCOPE)
+ set(civetweb_FOUND TRUE PARENT_SCOPE)
+ set(civetweb_VERSION ${ROOT_CIVETWEB_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_CIVETWEB)
+diff --git a/builtins/fftw3/CMakeLists.txt b/builtins/fftw3/CMakeLists.txt
+index 5cb9710aca..f55a414028 100644
+--- a/builtins/fftw3/CMakeLists.txt
++++ b/builtins/fftw3/CMakeLists.txt
+@@ -31,3 +31,5 @@ set(FFTW_INCLUDE_DIRS ${ROOT_FFTW_INCLUDE_DIR} PARENT_SCOPE)
+ set(FFTW_FOUND ON PARENT_SCOPE)
+ set(FFTW_VERSION ${ROOT_FFTW_VERSION} PARENT_SCOPE)
+ set(FFTW_LIBRARIES ${ROOT_FFTW_LIBRARY} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_FFTW3)
+diff --git a/builtins/freetype/CMakeLists.txt b/builtins/freetype/CMakeLists.txt
+index 82f247a318..737ad49283 100644
+--- a/builtins/freetype/CMakeLists.txt
++++ b/builtins/freetype/CMakeLists.txt
+@@ -82,3 +82,5 @@ set(FREETYPE_INCLUDE_DIRS ${incdir} PARENT_SCOPE)
+ set(FREETYPE_LIBRARIES ${FREETYPE_LIBRARY} PARENT_SCOPE)
+ set(Freetype_FOUND TRUE PARENT_SCOPE)
+ set(Freetype_VERSION ${ROOT_FREETYPE_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_FREETYPE)
+diff --git a/builtins/ftgl/CMakeLists.txt b/builtins/ftgl/CMakeLists.txt
+index 9370c0dc01..3bd13e1a81 100644
+--- a/builtins/ftgl/CMakeLists.txt
++++ b/builtins/ftgl/CMakeLists.txt
+@@ -106,3 +106,5 @@ set(FTGL_INCLUDE_DIRS ${ROOT_FTGL_PREFIX}/include PARENT_SCOPE)
+ set(FTGL_LIBRARIES ${ROOT_FTGL_LIBRARY} PARENT_SCOPE)
+ set(FTGL_FOUND TRUE PARENT_SCOPE)
+ set(FTGL_VERSION ${ROOT_FTGL_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_FTGL)
+diff --git a/builtins/gl2ps/CMakeLists.txt b/builtins/gl2ps/CMakeLists.txt
+index a60d3dce2d..63a1385ab5 100644
+--- a/builtins/gl2ps/CMakeLists.txt
++++ b/builtins/gl2ps/CMakeLists.txt
+@@ -67,3 +67,5 @@ set(gl2ps_INCLUDE_DIRS ${ROOT_GL2PS_PREFIX}/include PARENT_SCOPE)
+ set(gl2ps_LIBRARIES ${ROOT_GL2PS_LIBRARY} PARENT_SCOPE)
+ set(gl2ps_FOUND TRUE PARENT_SCOPE)
+ set(gl2ps_VERSION ${ROOT_GL2PS_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_GL2PS)
+diff --git a/builtins/gsl/CMakeLists.txt b/builtins/gsl/CMakeLists.txt
+index b4796ebe12..b4ee39f2b2 100644
+--- a/builtins/gsl/CMakeLists.txt
++++ b/builtins/gsl/CMakeLists.txt
+@@ -49,3 +49,5 @@ set(GSL_INCLUDE_DIRS ${ROOT_GSL_INCLUDE_DIR} PARENT_SCOPE)
+ set(GSL_FOUND ON PARENT_SCOPE)
+ set(GSL_VERSION ${ROOT_GSL_VERSION} PARENT_SCOPE)
+ set(GSL_LIBRARIES ${ROOT_GSL_LIBRARIES} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_GSL)
+diff --git a/builtins/gtest/CMakeLists.txt b/builtins/gtest/CMakeLists.txt
+index 06f0c1e815..684a29abaa 100644
+--- a/builtins/gtest/CMakeLists.txt
++++ b/builtins/gtest/CMakeLists.txt
+@@ -118,3 +118,5 @@ set_property(TARGET gmock_main PROPERTY IMPORTED_LOCATION ${_G_LIBRARY_PATH}/${C
+ # The following variables are still needed publicly by CppInterop Testing since it does not use target-based CMake
+ set(GTEST_INCLUDE_DIR ${GTEST_INCLUDE_DIR} PARENT_SCOPE)
+ set(GMOCK_INCLUDE_DIR ${GMOCK_INCLUDE_DIR} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS googletest)
+diff --git a/builtins/jsroot/CMakeLists.txt b/builtins/jsroot/CMakeLists.txt
+index 6dab62c008..434f479108 100644
+--- a/builtins/jsroot/CMakeLists.txt
++++ b/builtins/jsroot/CMakeLists.txt
+@@ -37,3 +37,5 @@ ExternalProject_Add(BUILTIN_JSROOT
+ )
+ 
+ install(DIRECTORY ${CMAKE_BINARY_DIR}/js/   DESTINATION ${CMAKE_INSTALL_JSROOTDIR} COMPONENT libraries ${DIR_PERMISSIONS})
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_JSROOT)
+diff --git a/builtins/libgif/CMakeLists.txt b/builtins/libgif/CMakeLists.txt
+index 099dd79897..e313d59171 100644
+--- a/builtins/libgif/CMakeLists.txt
++++ b/builtins/libgif/CMakeLists.txt
+@@ -66,3 +66,5 @@ set(GIF_INCLUDE_DIRS ${ROOT_LIBGIF_PREFIX}/include PARENT_SCOPE)
+ set(GIF_LIBRARIES ${ROOT_LIBGIF_LIBRARY} PARENT_SCOPE)
+ set(GIF_FOUND TRUE PARENT_SCOPE)
+ set(GIF_VERSION ${ROOT_LIBGIF_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_LIBGIF)
+diff --git a/builtins/libjpeg/CMakeLists.txt b/builtins/libjpeg/CMakeLists.txt
+index fcda5f1365..af7ef10687 100644
+--- a/builtins/libjpeg/CMakeLists.txt
++++ b/builtins/libjpeg/CMakeLists.txt
+@@ -68,3 +68,5 @@ set(JPEG_INCLUDE_DIRS ${ROOT_LIBJPEG_PREFIX}/include PARENT_SCOPE)
+ set(JPEG_LIBRARIES ${ROOT_LIBJPEG_LIBRARY} PARENT_SCOPE)
+ set(JPEG_FOUND TRUE PARENT_SCOPE)
+ set(JPEG_VERSION ${ROOT_LIBJPEG_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_LIBJPEG)
+diff --git a/builtins/libpng/CMakeLists.txt b/builtins/libpng/CMakeLists.txt
+index 26b54b5c91..37be03c306 100644
+--- a/builtins/libpng/CMakeLists.txt
++++ b/builtins/libpng/CMakeLists.txt
+@@ -28,14 +28,14 @@ else()
+      set(ROOT_LIBPNG_LIBRARY ${ROOT_LIBPNG_PREFIX}/lib/libpng${CMAKE_STATIC_LIBRARY_SUFFIX})
+ endif()
+ 
+-# If zlib is not builtin, the string will be empty, nothing special to be 
++# If zlib is not builtin, the string will be empty, nothing special to be
+ # done: we rely on libpng CMake to find zlib.
+ # If zlib is builtin, we need to direct the builtin libpng to it.
+ # For that, the libpng recommended way (see their CMakeLists)
+-# is to use the CMake ZLIB_ROOT variable, which has nothing to do with ROOT 
++# is to use the CMake ZLIB_ROOT variable, which has nothing to do with ROOT
+ # despite the name: it's a standard CMake convention to direct the search of
+ # the find macro.
+-# Therefore we set it to the prefix path of the builtin zlib in ROOT's 
++# Therefore we set it to the prefix path of the builtin zlib in ROOT's
+ # build directory.
+ if(builtin_zlib)
+   set(ZLIB_ROOT_OPTION "-DZLIB_ROOT=${ROOT_ZLIB_PREFIX}")
+@@ -86,3 +86,5 @@ set(PNG_INCLUDE_DIRS ${ROOT_LIBPNG_PREFIX}/include PARENT_SCOPE)
+ set(PNG_LIBRARIES ${ROOT_LIBPNG_LIBRARY} PARENT_SCOPE)
+ set(PNG_FOUND TRUE PARENT_SCOPE)
+ set(PNG_VERSION ${ROOT_LIBPNG_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_LIBPNG)
+diff --git a/builtins/libtiff/CMakeLists.txt b/builtins/libtiff/CMakeLists.txt
+index 1196e03542..ccc34ce376 100644
+--- a/builtins/libtiff/CMakeLists.txt
++++ b/builtins/libtiff/CMakeLists.txt
+@@ -26,7 +26,7 @@ else()
+   set(ROOT_LIBTIFF_LIBRARY ${ROOT_LIBTIFF_PREFIX}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}tiff${CMAKE_STATIC_LIBRARY_SUFFIX})
+ endif()
+ 
+-# If zlib is not builtin, the string will be empty, nothing special to be 
++# If zlib is not builtin, the string will be empty, nothing special to be
+ # done: we rely on libtiff CMake to find zlib.
+ # If zlib is builtin, we need to direct the builtin libtiff to it.
+ if(builtin_zlib)
+@@ -120,3 +120,5 @@ set(TIFF_INCLUDE_DIRS ${ROOT_LIBTIFF_PREFIX}/include PARENT_SCOPE)
+ set(TIFF_LIBRARIES ${ROOT_LIBTIFF_LIBRARY} PARENT_SCOPE)
+ set(TIFF_FOUND TRUE PARENT_SCOPE)
+ set(TIFF_VERSION ${ROOT_LIBTIFF_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_LIBTIFF)
+diff --git a/builtins/lz4/CMakeLists.txt b/builtins/lz4/CMakeLists.txt
+index 6f48ef35a0..f86647952d 100644
+--- a/builtins/lz4/CMakeLists.txt
++++ b/builtins/lz4/CMakeLists.txt
+@@ -38,7 +38,7 @@ ExternalProject_Add(
+     URL_HASH SHA256=${ROOT_LZ4_HASH}
+     PREFIX ${ROOT_LZ4_PREFIX}
+     SOURCE_SUBDIR "build/cmake"
+-    CMAKE_ARGS -G ${CMAKE_GENERATOR} 
++    CMAKE_ARGS -G ${CMAKE_GENERATOR}
+     -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+     -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+     -DCMAKE_INSTALL_LIBDIR=<INSTALL_DIR>/lib
+@@ -71,3 +71,5 @@ set(LZ4_INCLUDE_DIRS ${LZ4_INCLUDE_DIR} PARENT_SCOPE)
+ set(LZ4_LIBRARIES ${ROOT_LZ4_LIBRARY} PARENT_SCOPE)
+ set(LZ4_FOUND TRUE PARENT_SCOPE)
+ set(LZ4_VERSION ${ROOT_LZ4_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_LZ4)
+diff --git a/builtins/lzma/CMakeLists.txt b/builtins/lzma/CMakeLists.txt
+index c196df0a26..9c500b24b7 100644
+--- a/builtins/lzma/CMakeLists.txt
++++ b/builtins/lzma/CMakeLists.txt
+@@ -44,7 +44,7 @@ ExternalProject_Add(
+         https://github.com/tukaani-project/xz/releases/download/v${ROOT_LZMA_VERSION}/xz-${ROOT_LZMA_VERSION}.tar.gz
+     URL_HASH SHA256=${ROOT_LZMA_HASH}
+     PREFIX ${ROOT_LZMA_PREFIX}
+-    CMAKE_ARGS -G ${CMAKE_GENERATOR} 
++    CMAKE_ARGS -G ${CMAKE_GENERATOR}
+     -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+     -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+     -DCMAKE_INSTALL_LIBDIR=<INSTALL_DIR>/lib
+@@ -82,3 +82,5 @@ set(LIBLZMA_INCLUDE_DIRS ${LibLZMA_INCLUDE_DIR} PARENT_SCOPE)
+ set(LIBLZMA_LIBRARIES ${LIBLZMA_LIBRARIES} PARENT_SCOPE)
+ set(LibLZMA_FOUND TRUE PARENT_SCOPE)
+ set(LibLZMA_VERSION ${ROOT_LZMA_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_LZMA)
+diff --git a/builtins/mathjax/CMakeLists.txt b/builtins/mathjax/CMakeLists.txt
+index 88e2607dbd..3bb3874e91 100644
+--- a/builtins/mathjax/CMakeLists.txt
++++ b/builtins/mathjax/CMakeLists.txt
+@@ -17,3 +17,5 @@ ExternalProject_Add(
+ 
+ # install no longer necessary - will be performed together with jsroot
+ # install(DIRECTORY ${CMAKE_BINARY_DIR}/js/mathjax/ DESTINATION ${CMAKE_INSTALL_JSROOTDIR}/mathjax ${DIR_PERMISSIONS})
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_MATHJAX)
+diff --git a/builtins/nlohmann/CMakeLists.txt b/builtins/nlohmann/CMakeLists.txt
+index f9c8b95b5a..557d37545e 100644
+--- a/builtins/nlohmann/CMakeLists.txt
++++ b/builtins/nlohmann/CMakeLists.txt
+@@ -57,3 +57,5 @@ target_compile_definitions(nlohmann_json::nlohmann_json INTERFACE NLOHMANN_JSON_
+ set(nlohmann_json_INCLUDE_DIRS ${ROOT_NLOHMANN_PREFIX}/include PARENT_SCOPE)
+ set(nlohmann_json_FOUND TRUE PARENT_SCOPE)
+ set(nlohmann_json_VERSION ${ROOT_NLOHMANN_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_NLOHMANN)
+diff --git a/builtins/openssl/CMakeLists.txt b/builtins/openssl/CMakeLists.txt
+index ef62e36a54..50184b1314 100644
+--- a/builtins/openssl/CMakeLists.txt
++++ b/builtins/openssl/CMakeLists.txt
+@@ -97,3 +97,5 @@ set(OPENSSL_SSL_LIBRARY ${OPENSSL_SSL_LIBRARY} PARENT_SCOPE)
+ set(OPENSSL_LIBRARIES ${OPENSSL_LIBRARIES} PARENT_SCOPE)
+ set(OPENSSL_ROOT ${OPENSSL_ROOT} PARENT_SCOPE)
+ set(OPENSSL_ROOT_DIR ${OPENSSL_ROOT} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_OPENSSL)
+diff --git a/builtins/openui5/CMakeLists.txt b/builtins/openui5/CMakeLists.txt
+index d5416dab79..db8eae10df 100644
+--- a/builtins/openui5/CMakeLists.txt
++++ b/builtins/openui5/CMakeLists.txt
+@@ -27,3 +27,5 @@ if(testing)
+             -DJSROOT_DIR=${CMAKE_BINARY_DIR}/js/modules
+             -P ${CMAKE_CURRENT_SOURCE_DIR}/CheckOpenUI5.cmake)
+ endif()
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_OPENUI5)
+diff --git a/builtins/pcre/CMakeLists.txt b/builtins/pcre/CMakeLists.txt
+index ba0833bc6b..2b23297e04 100644
+--- a/builtins/pcre/CMakeLists.txt
++++ b/builtins/pcre/CMakeLists.txt
+@@ -100,3 +100,5 @@ set(PCRE2_FOUND TRUE PARENT_SCOPE)
+ set(PCRE2_VERSION ${ROOT_PCRE2_VERSION} PARENT_SCOPE)
+ set(PCRE2_LIBRARIES ${ROOT_PCRE2_LIBRARY} PARENT_SCOPE)
+ set(PCRE2_INCLUDE_DIRS ${ROOT_PCRE2_INCLUDE_DIR} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_PCRE)
+diff --git a/builtins/rendercore/CMakeLists.txt b/builtins/rendercore/CMakeLists.txt
+index d4b0ba8333..bd6277865d 100644
+--- a/builtins/rendercore/CMakeLists.txt
++++ b/builtins/rendercore/CMakeLists.txt
+@@ -25,6 +25,9 @@ ExternalProject_Add(RENDERCORE
+ 
+ install(DIRECTORY ${CMAKE_BINARY_DIR}/ui5/eve7/rcore/ DESTINATION ${CMAKE_INSTALL_OPENUI5DIR}/eve7/rcore/ COMPONENT libraries FILES_MATCHING PATTERN "*")
+ 
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS RENDERCORE)
++
++
+ # The RenderCore assets, one directory per kind. sdf-fonts/ holds the SDF fonts
+ # REve serves when a font is not in its writable font directory, so that they
+ # need not be generated, which needs a display.
+@@ -44,3 +47,5 @@ ExternalProject_Add(RENDERCORE_ASSETS
+ )
+ 
+ install(DIRECTORY ${CMAKE_BINARY_DIR}/ui5/eve7/assets/ DESTINATION ${CMAKE_INSTALL_OPENUI5DIR}/eve7/assets/ COMPONENT libraries FILES_MATCHING PATTERN "*")
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS RENDERCORE_ASSETS)
+diff --git a/builtins/tbb/CMakeLists.txt b/builtins/tbb/CMakeLists.txt
+index bc48810e86..6d98f60da3 100644
+--- a/builtins/tbb/CMakeLists.txt
++++ b/builtins/tbb/CMakeLists.txt
+@@ -81,3 +81,5 @@ set(TBB_FOUND ON PARENT_SCOPE)
+ set(TBB_VERSION ${ROOT_TBB_VERSION} PARENT_SCOPE)
+ set(TBB_INCLUDE_DIRS ${ROOT_TBB_INCLUDE_DIR} PARENT_SCOPE)
+ set(TBB_LIBRARIES ${ROOT_TBB_LIBRARY} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_TBB)
+diff --git a/builtins/unuran/CMakeLists.txt b/builtins/unuran/CMakeLists.txt
+index 26619e6957..060a1ed776 100644
+--- a/builtins/unuran/CMakeLists.txt
++++ b/builtins/unuran/CMakeLists.txt
+@@ -70,7 +70,7 @@ add_dependencies(Unuran::unuran BUILTIN_UNURAN)
+ set_target_properties(Unuran::unuran PROPERTIES
+     IMPORTED_LOCATION ${ROOT_UNURAN_LIBRARY}
+     INTERFACE_INCLUDE_DIRECTORIES ${ROOT_UNURAN_INCLUDE_DIR})
+-# target_compile_options(Unuran::unuran INTERFACE 
++# target_compile_options(Unuran::unuran INTERFACE
+ # Set the canonical output of find_package according to
+ # https://cmake.org/cmake/help/latest/manual/cmake-developer.7.html#standard-variable-names
+ set(Unuran_INCLUDE_DIRS ${ROOT_UNURAN_INCLUDE_DIR} PARENT_SCOPE)
+@@ -84,6 +84,9 @@ set(UNURAN_LIBRARIES ${ROOT_UNURAN_LIBRARY} PARENT_SCOPE)
+ set(UNURAN_FOUND TRUE PARENT_SCOPE)
+ set(UNURAN_VERSION ${ROOT_UNURAN_VERSION} PARENT_SCOPE)
+ 
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_UNURAN)
++
++
+ ##---We need to disable some warnings-------------------------------------------------------------------
+ #string(REPLACE -Wall "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+ #if(${CMAKE_CXX_COMPILER_ID} MATCHES Clang)
+diff --git a/builtins/vdt/CMakeLists.txt b/builtins/vdt/CMakeLists.txt
+index ab404a1641..3225f9b259 100644
+--- a/builtins/vdt/CMakeLists.txt
++++ b/builtins/vdt/CMakeLists.txt
+@@ -36,3 +36,5 @@ set(VDT_VERSION ${ROOT_VDT_VERSION} PARENT_SCOPE)
+ set(VDT_FOUND ${VDT_FOUND} PARENT_SCOPE)
+ set(VDT_LIBRARIES ${VDT_LIBRARIES} PARENT_SCOPE)
+ set(VDT_INCLUDE_DIRS ${VDT_INCLUDE_DIRS} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_VDT)
+diff --git a/builtins/xrootd/CMakeLists.txt b/builtins/xrootd/CMakeLists.txt
+index e7082b5613..4ef30ba5f8 100644
+--- a/builtins/xrootd/CMakeLists.txt
++++ b/builtins/xrootd/CMakeLists.txt
+@@ -73,3 +73,5 @@ set(XROOTD_INCLUDE_DIRS ${XROOTD_INCLUDE_DIRS} PARENT_SCOPE)
+ set(XROOTD_CLIENT_LIBRARIES ${XROOTD_CLIENT_LIBRARIES} PARENT_SCOPE)
+ set(XROOTD_UTILS_LIBRARIES ${XROOTD_UTILS_LIBRARIES} PARENT_SCOPE)
+ set(XROOTD_LIBRARIES ${XROOTD_LIBRARIES} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_XROOTD)
+diff --git a/builtins/xxhash/CMakeLists.txt b/builtins/xxhash/CMakeLists.txt
+index fc5d4afe0d..2705eed627 100644
+--- a/builtins/xxhash/CMakeLists.txt
++++ b/builtins/xxhash/CMakeLists.txt
+@@ -63,4 +63,7 @@ set(xxHash_INCLUDE_DIRS ${ROOT_XXHASH_PREFIX}/include PARENT_SCOPE)
+ set(xxHash_LIBRARIES ${ROOT_XXHASH_LIBRARY} PARENT_SCOPE)
+ set(xxHash_FOUND TRUE PARENT_SCOPE)
+ set(xxHash_VERSION ${ROOT_XXHASH_VERSION} PARENT_SCOPE)
++
+ set_property(GLOBAL APPEND PROPERTY ROOT_BUILTIN_TARGETS BUILTIN_XXHASH)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_XXHASH)
+diff --git a/builtins/zlib/CMakeLists.txt b/builtins/zlib/CMakeLists.txt
+index 2ecb51ac7c..737ed959cc 100644
+--- a/builtins/zlib/CMakeLists.txt
++++ b/builtins/zlib/CMakeLists.txt
+@@ -82,3 +82,5 @@ set(ZLIB_VERSION ${ROOT_ZLIB_VERSION} PARENT_SCOPE)
+ # We use this to direct the zlib search of FindPNG to the builtin.
+ set(ZLIB_INCLUDE_DIR ${ZLIB_INCLUDE_DIR} PARENT_SCOPE)
+ set(ZLIB_LIBRARY ${ROOT_ZLIB_LIBRARY} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_ZLIB)
+diff --git a/builtins/zstd/CMakeLists.txt b/builtins/zstd/CMakeLists.txt
+index cd4f5b91b1..b920b79cad 100644
+--- a/builtins/zstd/CMakeLists.txt
++++ b/builtins/zstd/CMakeLists.txt
+@@ -75,3 +75,5 @@ set(ZSTD_INCLUDE_DIRS ${ZSTD_INCLUDE_DIR} PARENT_SCOPE)
+ set(ZSTD_LIBRARIES ${ROOT_ZSTD_LIBRARY} PARENT_SCOPE)
+ set(ZSTD_FOUND TRUE PARENT_SCOPE)
+ set(ZSTD_VERSION ${ROOT_ZSTD_VERSION} PARENT_SCOPE)
++
++set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS BUILTIN_ZSTD)
+diff --git a/interpreter/cling/tools/plugins/clad/CMakeLists.txt b/interpreter/cling/tools/plugins/clad/CMakeLists.txt
+index 3cbe2c3088..4ac48e8439 100644
+--- a/interpreter/cling/tools/plugins/clad/CMakeLists.txt
++++ b/interpreter/cling/tools/plugins/clad/CMakeLists.txt
+@@ -123,6 +123,9 @@ else()
+            https://github.com/vgvassilev/clad/archive/refs/tags/v${ROOT_CLAD_VERSION}.tar.gz
+        URL_HASH SHA256=${ROOT_CLAD_HASH})
+   set(_clad_restore_cmd COMMAND git init -q)
++
++  # also add clad to list of external projects to provide full download lisr
++  set_property(GLOBAL APPEND PROPERTY ROOT_EXTERNAL_PROJECTS clad)
+ endif()
+ 
+ # list(APPEND _clad_patches_list "patch1.patch" "patch2.patch")
+-- 
+2.47.1
+

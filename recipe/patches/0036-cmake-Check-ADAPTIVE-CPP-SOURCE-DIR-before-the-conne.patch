@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Fri, 4 Dec 2026 09:55:25 +0100
+Subject: [PATCH] [cmake] Check ADAPTIVE_CPP_SOURCE_DIR before the connectivity
+ check
+
+SetupAdaptiveCpp.cmake takes user-provided AdaptiveCpp sources from
+ADAPTIVE_CPP_SOURCE_DIR, but the check that skips the internet
+connectivity test in that case looked at ADAPTIVECPP_SOURCE_DIR.
+
+Upstream: https://github.com/root-project/root/pull/24493 (merged, after this version was reorganised in review)
+---
+ cmake/modules/SearchInstalledSoftware.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmake/modules/SearchInstalledSoftware.cmake b/cmake/modules/SearchInstalledSoftware.cmake
+index dced420a70..ab0bdef72c 100644
+--- a/cmake/modules/SearchInstalledSoftware.cmake
++++ b/cmake/modules/SearchInstalledSoftware.cmake
+@@ -1029,7 +1029,7 @@ endif()
+ 
+ if(experimental_adaptivecpp)
+   # Building adaptivecpp requires an internet connection, if we're not side-loading the source directory
+-  if(NOT DEFINED ADAPTIVECPP_SOURCE_DIR)
++  if(NOT DEFINED ADAPTIVE_CPP_SOURCE_DIR)
+     ROOT_CHECK_CONNECTION_AND_DISABLE_OPTION("experimental_adaptivecpp")
+   endif()
+   include(SetupAdaptiveCpp)
+-- 
+2.47.1
+

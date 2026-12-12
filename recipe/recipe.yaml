@@ -72,6 +72,12 @@ source:
       # ROOT_CLING_EXTRA_ARGS: arguments baked into rootcling and the interpreter,
       # which build_root.sh uses on macOS instead of patching three places
       - patches/0033-core-Add-ROOT_CLING_EXTRA_ARGS-for-arguments-of-root.patch
+      # -Dforbid_downloads: fail instead of downloading any archive that is not
+      # provided as a source above, e.g. after a ROOT version bump (0035, on
+      # top of the list of external projects from 0034)
+      - patches/0034-cmake-collect-external-projects-and-print-their-URLs.patch
+      - patches/0035-cmake-Add-the-forbid-downloads-option.patch
+      - patches/0036-cmake-Check-ADAPTIVE-CPP-SOURCE-DIR-before-the-conne.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
