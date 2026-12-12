@@ -55,6 +55,13 @@ source:
       - patches/0020-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
       # root-project/root#24432 (merged): let clad use a native clad-tblgen when cross-compiling
       - patches/0022-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
+      # root-project/root#24471: bundle the C/C++ standard library headers the
+      # modules are built from, and warn when the system headers found at
+      # runtime differ from them; 0025 (a follow-up, not yet a PR) also bundles
+      # the C headers of the macOS SDK
+      - patches/0023-cling-Optionally-bundle-the-system-headers.patch
+      - patches/0024-metacling-Warn-when-system-headers-drift-from-module.patch
+      - patches/0025-cling-Also-bundle-the-macOS-SDK-s-C-headers.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
@@ -274,6 +281,14 @@ outputs:
             then: "XrdSecPROTOCOL=unix python -c \"import ROOT; ROOT.EnableImplicitMT(); rdf = ROOT.RDataFrame('DecayTree', 'root://eospublic.cern.ch//eos/opendata/lhcb/AntimatterMatters2017/data/B2HHH_MagnetUp.root'); print(rdf.AsNumpy(['H1_PX']))\""
           - root -l -b -q -x test.cpp++
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <Python.h>')\""
+          # Headers outside the std module must match the ones it was built
+          # from (patch 0023), and no drift warning is expected (patch 0024)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <latch>\\n#include <barrier>\\n#include <print>')\""
+          - test -d "${PREFIX}/etc/cling/sysheaders"
+          - if: linux
+            then:
+              - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <sys/socket.h>\\n#include <netinet/in.h>\\n#include <poll.h>')\""
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
           - if: not (osx and arm64) and build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
 
@@ -308,7 +323,16 @@ outputs:
             - test.cpp
             - test_pyroot.py
             - test_roofit_multiprocess.py
+            - test_system_headers.py
         script:
+          # Unlike root_base's, this environment activates the compiler, which
+          # on macOS selects a newer SDK than the build's: clang's builtin
+          # headers must still resolve (patch 0011), the C headers must come
+          # from the bundled SDK of the build (patch 0023) and the SDK must not
+          # be reported as drifted (patch 0024)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
+          - python test_system_headers.py
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
           - if: python < unsupported_numba_pyversion

@@ -330,6 +330,9 @@ else
 fi
 CMAKE_PLATFORM_FLAGS+=("-Droottest=OFF")
 
+# Let the interpreter use the C/C++ standard library headers that its C++
+# modules were built from, instead of whichever ones the environment has
+CMAKE_PLATFORM_FLAGS+=("-Dbundle_system_headers=ON")
 CMAKE_PLATFORM_FLAGS+=("-DCLING_CXX_PATH=$(which $CXX)")
 CMAKE_PLATFORM_FLAGS+=("-DCLING_CXX_RLTV=$(basename $(which $CXX))")
 
@@ -372,6 +375,18 @@ fi
 # Install without building: in cross builds the target-platform rootcling has
 # been restored above and must not be run, which a rebuild could trigger.
 cmake --install .
+
+if [[ "${target_platform}" == "linux-ppc64le" ]]; then
+    # Undo the wordsize.h hack above, also in the bundled copy of the sysroot's
+    # headers (patch 0023). C++ modules are off in cross builds, so no module
+    # records the hacked version.
+    mv "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h"{.orig,}
+    bundled_wordsize="$(find "${PREFIX}/etc/cling/sysheaders" -path '*/usr/include/bits/wordsize.h')"
+    if [[ -n "${bundled_wordsize}" ]]; then
+        cp "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h" "${bundled_wordsize}"
+    fi
+fi
+
 
 # Remove thisroot.*
 rm "${PREFIX}"/bin/thisroot.*
