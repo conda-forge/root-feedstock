@@ -149,6 +149,10 @@ outputs:
           - share/doc/root/tutorials/CMakeLists.txt
           - share/doc/root/tutorials/gallery.root
     requirements:
+      # LLVM is linked statically into libCling; libllvm only comes from llvm's run_exports
+      ignore_run_exports:
+        by_name:
+          - libllvm${{ (clang_version | split('.'))[0] }}
       build:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
