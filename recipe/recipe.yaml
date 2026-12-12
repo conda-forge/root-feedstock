@@ -41,7 +41,6 @@ source:
           - patches/0004-Avoid-linking-TPython-against-libPython.patch
           - patches/0007-Disable-libcxx-availability-in-rootcling.patch
           - patches/0008-Disable-libcxx-availability-in-makepch.patch
-      - patches/0009-Try-relative-libstdc-include-directories.patch
       - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
       - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
       - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
