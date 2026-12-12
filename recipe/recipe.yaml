@@ -112,6 +112,8 @@ outputs:
         - ${{ stdlib("c") }}
         - cfitsio
         - davix
+        - libcurl
+        - libjpeg-turbo
         - fftw
         - freetype
         - ftgl
