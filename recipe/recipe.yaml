@@ -36,7 +36,6 @@ source:
       - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
       - patches/0012-fix-Set-default-visibility-on-dictionary-targets-for.patch
       - patches/0013-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
-      - patches/0015-Avoid-try_run-when-cross-compiling.patch
       - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
       - patches/0017-cmake-Quote-list-valued-cache-variable-in-root-conf.patch
 build:
