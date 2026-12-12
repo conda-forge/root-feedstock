@@ -22,7 +22,6 @@ source:
     target_directory: root-source
     patches:
       - patches/0001-disable-cling-sysroot-at-runtime.patch
-      - patches/0002-Set-LLVM_REQUIRES_EH-for-Cling.patch
       - if: build_platform != target_platform
         then:
           - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
