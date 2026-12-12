@@ -10,6 +10,7 @@ context:
   # to prevent ROOT from being held up by this, only have a strong dependency on
   # numba for supported python versions
   unsupported_numba_pyversion: "3.15"
+  preferred_root_cxx_std: "23"
   # Make the preferred C++ standard variant the solver default via a
   # build-number offset instead of down_prioritize_variant. Track-features are
   # minimized ahead of version ordering, so after a change of the preferred
@@ -22,7 +23,6 @@ context:
   variant_build_number: ${{ build_number + (1000 if root_cxx_std == preferred_root_cxx_std else 0) }}
   # Must match root-source/builtins/openui5/CMakeLists.txt
   openui5_version: "1.152.0"
-  preferred_root_cxx_std: "20"
 
 recipe:
   name: root

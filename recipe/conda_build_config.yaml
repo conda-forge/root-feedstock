@@ -1,5 +1,6 @@
+# Only C++23 from ROOT 6.42; recipe.yaml keeps the machinery for preferring one
+# of several standards (e.g. when C++26 is added).
 root_cxx_std:
-  - 20
   - 23
 # libc++ shipped by the conda-forge compilers on MacOS may not be compatible
 # with the version of clang used by the ROOT build (i.e. by cling). Try to help
