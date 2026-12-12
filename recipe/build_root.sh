@@ -15,12 +15,6 @@ if [[ "${target_platform}" == "linux-ppc64le" ]]; then
   export CFLAGS="${CFLAGS} -fplt"
 fi
 
-# Manually set the deployment_target
-# May not be very important but nice to do
-OLDVERSIONMACOS='${MACOSX_VERSION}'
-sed -i -e "s@${OLDVERSIONMACOS}@${MACOSX_DEPLOYMENT_TARGET}@g" \
-    root-source/cmake/modules/SetUpMacOS.cmake
-
 declare -a CMAKE_PLATFORM_FLAGS
 
 Clang_DIR=${PREFIX}
