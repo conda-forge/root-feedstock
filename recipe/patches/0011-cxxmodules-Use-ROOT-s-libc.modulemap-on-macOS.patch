@@ -1,33 +1,65 @@
-From 11641727e21e50ef83bd86598305c9bfbac583d5 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Chris Burr <christopher.burr@cern.ch>
-Date: Fri, 27 Feb 2026 11:02:33 +0100
-Subject: [PATCH] feat: use ROOT's own libc.modulemap on macOS instead of SDK's
- Darwin module
+Date: Wed, 2 Dec 2026 01:49:45 +0100
+Subject: [PATCH] [cxxmodules] Use ROOT's libc.modulemap on macOS
 
-Replace Apple SDK's Darwin module with ROOT's own libc.modulemap on
-macOS, matching the approach already used on Linux. This decouples
-ROOT's PCM system from Apple's proprietary modulemap hierarchy,
-reducing fragility across SDK versions.
+On macOS the C library was taken from the SDK's own module map, i.e.
+Apple's Darwin module and, since macOS 15, its _DarwinFoundation*
+modules. These change from one SDK to the next, so a relocatable ROOT
+(binary tarballs, wheels, conda-forge) whose modules were built with
+one SDK breaks with the newer SDK found at run time. With modules
+built against the 11.0 SDK and the 27.0 SDK active, <stdlib.h>,
+<pthread.h>, <signal.h>, <unistd.h>, <sys/wait.h> and <wchar.h> fail:
 
-- Add POSIX headers to libc.modulemap (stdint, unistd, fcntl, dlfcn,
-  dirent, pwd, grp, sys/types, sys/stat, stdarg)
-- Install libc.modulemap on macOS (remove NOT APPLE guard)
-- Stop loading SDK's module.modulemap; add libc.modulemap overlay
-- Load libc module instead of Darwin on all non-Windows platforms
-- Clean up libc.pcm instead of Darwin.pcm on macOS
+  _stdlib.h:307:7: error: conflicting types for 'bsearch_b'
+  fatal error: could not build module '_DarwinFoundation3'
+
+conda-forge disabled runtime_cxxmodules on macOS in January 2026 for
+this reason. Use ROOT's own libc.modulemap instead, as on Linux, with
+the POSIX headers that ROOT needs added to it, so that the C library
+modules no longer depend on Apple's module maps.
+
+libc.modulemap lists clang's builtin headers, like stdarg.h, which only
+resolve if builtin headers belong to the system modules. The driver
+enables that only for SDKs older than macOS 15, so always pass
+-fbuiltin-headers-in-system-modules. Otherwise modules built with an
+older SDK are used in the other mode with a newer one, and building any
+module that includes <stdint.h> fails with "header 'stdarg.h' not
+found" (conda-forge/root-feedstock#396).
+
+conda-forge has shipped this change on macOS and Linux since ROOT 6.38.
+
+Upstream: https://github.com/root-project/root/pull/24470
 ---
+ core/CMakeLists.txt                           |  4 +-
  core/clingutils/CMakeLists.txt                |  4 +-
  core/dictgen/src/rootcling_impl.cxx           |  4 --
  core/metacling/src/TCling.cxx                 |  4 --
  .../cling/include/cling/libc.modulemap        | 44 +++++++++++++++++++
- .../cling/lib/Interpreter/CIFactory.cpp       |  9 ++--
- 5 files changed, 50 insertions(+), 15 deletions(-)
+ .../cling/lib/Interpreter/CIFactory.cpp       | 19 +++++---
+ 6 files changed, 62 insertions(+), 17 deletions(-)
 
+diff --git a/core/CMakeLists.txt b/core/CMakeLists.txt
+index e15973c701..8583b4115c 100644
+--- a/core/CMakeLists.txt
++++ b/core/CMakeLists.txt
+@@ -105,9 +105,9 @@ endif()
+ 
+ # Inclusion of `complex.h` causes havoc: `complex` and `I` become CPP macros.
+ # Darwin's complex.h does not implement C11's __STDC_NO_COMPLEX__, use the
+-# header guard instead. This prevents inclusion of complex.h in Darwin.pcm.
++# header guard instead. This prevents inclusion of complex.h in libc.pcm.
+ # GCC <=5 has _COMPLEX_H but none of the others.
+-# __CLANG_STDATOMIC_H prevents inclusion of stdatomic in our Darwin.pcm: its
++# __CLANG_STDATOMIC_H prevents inclusion of stdatomic in our libc.pcm: its
+ # macros cause conflics with boost.
+ target_compile_definitions(Core PRIVATE
+   __STDC_NO_COMPLEX__
 diff --git a/core/clingutils/CMakeLists.txt b/core/clingutils/CMakeLists.txt
-index b0ca97cf06..972ab10f0f 100644
+index f6b5756dcd..0c3f3d0167 100644
 --- a/core/clingutils/CMakeLists.txt
 +++ b/core/clingutils/CMakeLists.txt
-@@ -153,10 +153,10 @@ if (runtime_cxxmodules)
+@@ -169,10 +169,10 @@ if (runtime_cxxmodules)
        set(custom_modulemaps ${custom_modulemaps} std.modulemap)
      endif()
    endif()
@@ -41,10 +73,10 @@ index b0ca97cf06..972ab10f0f 100644
    endif()
  endif(runtime_cxxmodules)
 diff --git a/core/dictgen/src/rootcling_impl.cxx b/core/dictgen/src/rootcling_impl.cxx
-index 99942be55d..8061a54f2a 100644
+index 2b55a3cb26..a764985b19 100644
 --- a/core/dictgen/src/rootcling_impl.cxx
 +++ b/core/dictgen/src/rootcling_impl.cxx
-@@ -4331,11 +4331,7 @@ int RootClingMain(int argc,
+@@ -4201,11 +4201,7 @@ int RootClingMain(int argc,
           remove((moduleCachePath + llvm::sys::path::get_separator() + "services.pcm").str().c_str());
  #endif
  
@@ -57,10 +89,10 @@ index 99942be55d..8061a54f2a 100644
           remove((moduleCachePath + llvm::sys::path::get_separator() + "boost.pcm").str().c_str());
           remove((moduleCachePath + llvm::sys::path::get_separator() + "tinyxml2.pcm").str().c_str());
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index ab35d1b5a9..cfa581781a 100644
+index 022cc1ddba..3dafa3d9dc 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
-@@ -1231,11 +1231,7 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
+@@ -1233,11 +1233,7 @@ static void RegisterCxxModules(cling::Interpreter &clingInterp)
     LoadModule("services", clingInterp);
  #endif
  
@@ -133,10 +165,10 @@ index 9137a4283a..1207b90233 100644
 +  }
  }
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index 9918c7b0aa..8ff3a9ae95 100644
+index fecd1c746d..617c833142 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-@@ -699,11 +699,6 @@ namespace {
+@@ -743,11 +743,6 @@ namespace {
        llvm::SmallString<512> clingModuleMap(clingIncLoc);
        llvm::sys::path::append(clingModuleMap, "module.modulemap");
        ModuleMapFiles.push_back(clingModuleMap.str().str());
@@ -148,7 +180,7 @@ index 9918c7b0aa..8ff3a9ae95 100644
      }
  
      std::string MOverlay;
-@@ -728,6 +723,10 @@ namespace {
+@@ -772,6 +767,10 @@ namespace {
                              /*RegisterModuleMap=*/ true,
                              /*AllowModulemapOverride=*/ false);
  #elif __APPLE__
@@ -157,8 +189,25 @@ index 9918c7b0aa..8ff3a9ae95 100644
 +                            /*RegisterModuleMap=*/ true,
 +                            /*AllowModulemapOverride=*/false);
      if (Triple.isMacOSX()) {
-       if (CI.getTarget().getSDKVersion() < VersionTuple(14, 4)) {
-         maybeAppendOverlayEntry(stdIncLoc.str(),
+       maybeAppendOverlayEntry(stdIncLoc.str(), "std_darwin.modulemap",
+                               clingIncLoc.str().str(), MOverlay,
+@@ -1419,6 +1418,16 @@ namespace {
+       // a lot of work as it needs fixing rootcling. See RE-0003.
+       argvCompile.push_back("-Xclang");
+       argvCompile.push_back("-fno-validate-pch");
++#ifdef __APPLE__
++      // ROOT's libc.modulemap lists clang's builtin headers, like stdarg.h, in
++      // the libc module, which only resolves if builtin headers belong to the
++      // system modules. The driver turns that on only for SDKs older than
++      // macOS 15, so without this the modules built with an older SDK are
++      // used in another mode with a newer one, and building any module that
++      // includes <stdint.h> then fails with "header 'stdarg.h' not found".
++      argvCompile.push_back("-Xclang");
++      argvCompile.push_back("-fbuiltin-headers-in-system-modules");
++#endif
+     }
+ 
+     if (!COpts.Language) {
 -- 
-2.39.5 (Apple Git-154)
+2.47.1
 
