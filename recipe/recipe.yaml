@@ -153,6 +153,11 @@ outputs:
       ignore_run_exports:
         by_name:
           - libllvm${{ (clang_version | split('.'))[0] }}
+          # Nothing in root_base links libomp, and gtest is only for the
+          # optional ROOT_CONDA_RUN_GTESTS build
+          - llvm-openmp
+          - _openmp_mutex
+          - gtest
       build:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
