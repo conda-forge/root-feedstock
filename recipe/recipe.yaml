@@ -1,47 +1,111 @@
 context:
   name: root
-  tag_name: 6-40-04
-  build_number: 2
-  clang_version: 20.1.8
-  clang_patches_version: root_64004
+  tag_name: 6-42-00
+  build_number: 0
+  clang_version: 22.1.8
+  clang_patches_version: root_64200
   builtin_clang: false
   run_gtests: false
   # When new Python versions are released numba tends to be slow to support them
   # to prevent ROOT from being held up by this, only have a strong dependency on
   # numba for supported python versions
   unsupported_numba_pyversion: "3.15"
-  preferred_root_cxx_std: "20"
+  preferred_root_cxx_std: "23"
+  # Make the preferred C++ standard variant the solver default via a
+  # build-number offset instead of down_prioritize_variant. Track-features are
+  # minimized ahead of version ordering, so after a change of the preferred
+  # standard they strand solves on the newest track-feature-free build of the
+  # previously preferred variant (cf. the same failure mode against
+  # pre-variant builds in https://github.com/prefix-dev/pixi/issues/6647).
+  # A build-number offset only acts within a version, so history stays inert.
+  # The step of 1000 leaves room for a graded preference order once more than
+  # two standards are built.
+  variant_build_number: ${{ build_number + (1000 if root_cxx_std == preferred_root_cxx_std else 0) }}
+  # Must match root-source/builtins/openui5/CMakeLists.txt
+  openui5_version: "1.152.0"
 
 recipe:
   name: root
   version: ${{ tag_name | replace("-", ".") }}
 
 source:
-  url: https://github.com/root-project/root/archive/refs/tags/v${{ tag_name }}.tar.gz
-  sha256: 02b994fd645dbb7b89f5ab9342278d3c53bf2ed46d50aebd1aecccfa040711c4
-  target_directory: root-source
-  patches:
-    - patches/0001-disable-cling-sysroot-at-runtime.patch
-    - patches/0002-Set-LLVM_REQUIRES_EH-for-Cling.patch
-    - if: build_platform != target_platform
-      then:
-        - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
-    - if: osx
-      then:
-        - patches/0004-avoid-linking-TPython-against-libPython.patch
-        - patches/0005-root-x.xx.xx-osx-remove-hardcoded-sysroot.patch
-        - patches/0006-Remove-bad-check-on-SDK-for-std_darwin.MacOSX14.2.sd.patch
-        - patches/0007-Disable-libcxx-availability-in-rootcling.patch
-        - patches/0008-Disable-libcxx-availability-in-makepch.patch
-    - patches/0009-Try-relative-libstdc-include-directories.patch
-    - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
-    - patches/0011-feat-use-ROOT-s-own-libc.modulemap-on-macOS-instead-.patch
-    - patches/0012-fix-Set-default-visibility-on-dictionary-targets-for.patch
-    - patches/0013-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
-    - patches/0014-build-Use-correct-CMake-syntax-to-check-for-variable.patch
-    - patches/0015-Avoid-try_run-when-cross-compiling.patch
-    - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
-    - patches/0017-cmake-Quote-list-valued-cache-variable-in-root-conf.patch
+  - url: https://github.com/root-project/root/archive/refs/tags/v${{ tag_name }}.tar.gz
+    sha256: 4eb3b685b606c8b33b9524af1f46d3291a6ab925162e148adc10833d109924cb
+    target_directory: root-source
+    patches:
+      - if: build_platform != target_platform
+        then:
+          - patches/0001-HACK-Support-overriding-triplet-used-by-cling.patch
+      - if: osx
+        then:
+          - patches/0002-Avoid-linking-TPython-against-libPython.patch
+      - patches/0003-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
+      # Backports of changes proposed upstream (each patch names its PR); drop each
+      # once it is in a release. 0003 is root-project/root#24470.
+      # root-project/root#24419 (merged): install only the parts of openui5 ROOT uses
+      - patches/0004-openui5-Install-only-the-parts-ROOT-uses.patch
+      - patches/0005-openui5-Also-remove-unused-bootstraps-and-editor-mod.patch
+      - patches/0006-openui5-Test-that-referenced-openui5-modules-exist.patch
+      # root-project/root#24451 (merged): keep Pythia8's headers out of the C++ modules
+      - patches/0007-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
+      # root-project/root#24432 (merged): let clad use a native clad-tblgen when cross-compiling
+      - patches/0008-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
+      # root-project/root#24471: bundle the C/C++ standard library headers the
+      # modules are built from, and warn when the system headers found at
+      # runtime differ from them; 0011 (a follow-up, not yet a PR) also bundles
+      # the C headers of the macOS SDK
+      - patches/0009-cling-Optionally-bundle-the-system-headers.patch
+      - patches/0010-metacling-Warn-when-system-headers-drift-from-module.patch
+      - patches/0011-cling-Also-bundle-the-macOS-SDK-s-C-headers.patch
+      # Link and initialise only the LLVM targets in ROOT_CLING_TARGET (Native)
+      # rather than every backend of conda-forge's LLVM: libCling 206 -> 119 MB
+      - patches/0012-cling-Initialize-only-the-LLVM-targets-cling-links-a.patch
+      - patches/0013-cppinterop-Initialize-only-the-LLVM-targets-CppInter.patch
+      - patches/0014-cmake-Restrict-the-targets-of-an-external-LLVM-to-RO.patch
+      # Export only cling's and TCling's entry points from libCling on macOS
+      # too (on Linux it already uses a version script), so that LLVM's symbols
+      # cannot clash with another LLVM in the process (e.g. numba's), and check
+      # it in the post-install test project
+      - patches/0015-core-Restrict-the-symbols-exported-by-libCling-on-ma.patch
+      - patches/0016-test-Check-that-the-installed-libCling-exports-no-LL.patch
+      - patches/0017-core-Export-only-cling-s-runtime-API-from-libCling.patch
+      # ROOT_CLING_EXTRA_ARGS: arguments baked into rootcling and the interpreter,
+      # which build_root.sh uses on macOS instead of patching three places
+      - patches/0018-core-Add-ROOT_CLING_EXTRA_ARGS-for-arguments-of-root.patch
+      # -Dforbid_downloads: fail instead of downloading any archive that is not
+      # provided as a source above, e.g. after a ROOT version bump (0020, on
+      # top of the list of external projects from 0019)
+      - patches/0019-cmake-collect-external-projects-and-print-their-URLs.patch
+      - patches/0020-cmake-Add-the-forbid-downloads-option.patch
+      - patches/0021-cmake-Check-ADAPTIVE-CPP-SOURCE-DIR-before-the-conne.patch
+  # Archives of the builtins ROOT would otherwise download during the build;
+  # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
+  # must match root-source/builtins/*/CMakeLists.txt and, for clad,
+  # root-source/interpreter/cling/tools/plugins/clad/CMakeLists.txt.
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/civetweb-588860e3.tar.gz
+    sha256: 8d5d809f36e94b67257c5d61156a9b9eae7ab34de769dc82330c31841ac21771
+    file_name: civetweb-588860e3.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/jsroot-7.12.0.tar.gz
+    sha256: e5d82888750bda70090ac4bff355734000372c983a3eff11d67efa09f30d4b06
+    file_name: jsroot-7.12.0.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/openui5-runtime-${{ openui5_version }}.zip
+    sha256: 4882023d4760ed4c20602e36dd183b02a538fc7e8bbfda607b6e25bd1cbbcdb1
+    file_name: openui5-runtime-${{ openui5_version }}.zip
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/RenderCore-2.3.2.tar.gz
+    sha256: a9f786baa49b923f45d09c589ca2e31d927790196968d7ebd1d4fda86e63c4d8
+    file_name: RenderCore-2.3.2.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/RenderCore-assets-1.0.tar.gz
+    sha256: 18a98fea0673ed55552c356c48c70a5fcaf6f792e334b59568427478ee151260
+    file_name: RenderCore-assets-1.0.tar.gz
+    target_directory: root-downloads
+  - url: https://lcgpackages.web.cern.ch/lcgpackages/tarFiles/sources/clad-2.5.tar.gz
+    sha256: f548a0e4ea6985a87fc7b878f38791f34f96ef1dc06a41ff35d7058d75af1417
+    file_name: clad-2.5.tar.gz
+    target_directory: root-downloads
 build:
   number: ${{ build_number }}
   skip:
@@ -51,9 +115,8 @@ outputs:
   - package:
       name: root_base
     build:
-      string: cxx${{ root_cxx_std }}_h${{ hash }}_${{ build_number }}
-      variant:
-        down_prioritize_variant: ${{ 1 if root_cxx_std != preferred_root_cxx_std else 0 }}
+      number: ${{ variant_build_number }}
+      string: cxx${{ root_cxx_std }}_h${{ hash }}_${{ variant_build_number }}
       script:
         file: build_root.sh
         env:
@@ -65,7 +128,8 @@ outputs:
       prefix_detection:
         ignore:
           - lib/*.pcm
-          - if: aarch64
+          # The only PCH is in cross builds, where runtime C++ modules are off
+          - if: build_platform != target_platform
             then: etc/allDict.cxx.pch
       files:
         include:
@@ -73,7 +137,27 @@ outputs:
         exclude:
           - LICENSE
           - README/**
+          # Packaged once, as noarch, in root-openui5
+          - ui5/distribution/**
+          # Packaged once, as noarch, in root-tutorials (only required by root).
+          # hsimple.root is generated by the build and stays here.
+          - share/doc/root/tutorials/*/**
+          - share/doc/root/tutorials/*.C
+          - share/doc/root/tutorials/*.py
+          - share/doc/root/tutorials/*.md
+          - share/doc/root/tutorials/*.cmake
+          - share/doc/root/tutorials/CMakeLists.txt
+          - share/doc/root/tutorials/gallery.root
     requirements:
+      # LLVM is linked statically into libCling; libllvm only comes from llvm's run_exports
+      ignore_run_exports:
+        by_name:
+          - libllvm${{ (clang_version | split('.'))[0] }}
+          # Nothing in root_base links libomp, and gtest is only for the
+          # optional ROOT_CONDA_RUN_GTESTS build
+          - llvm-openmp
+          - _openmp_mutex
+          - gtest
       build:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
@@ -81,11 +165,10 @@ outputs:
         - autoconf
         - cmake
         - git
-        - pkg-config
+        - pkgconf
         - sed
         - make
         - ninja
-        - zeromq
         - if: unix
           then: gnuconfig
         - if: build_platform != target_platform
@@ -98,9 +181,9 @@ outputs:
             - zstd
             - freetype
             - liblzma-devel
-            - llvm ${{ clang_version }}.*
+            - llvm ${{ clang_version }}.* ${{ clang_patches_version }}*
             - llvm-openmp ${{ clang_version }}.*
-            - llvmdev ${{ clang_version }}.*
+            - llvmdev ${{ clang_version }}.* ${{ clang_patches_version }}*
             - clangdev ${{ clang_version }}.* ${{ clang_patches_version }}*
       host:
         - libblas
@@ -122,6 +205,8 @@ outputs:
         - ${{ stdlib("c") }}
         - cfitsio
         - davix
+        - libcurl
+        - libjpeg-turbo
         - fftw
         - freetype
         - ftgl
@@ -141,13 +226,12 @@ outputs:
         # - mysql
         - nlohmann_json
         - openssl
-        - pcre
+        - pcre2
         # - postgresql
         - pythia8
         - sqlite
         - tbb
         - tbb-devel
-        - vector-classes
         - vdt
         - python
         # TPython and PyMVA link an embedded interpreter (Python3::Python), not
@@ -161,20 +245,13 @@ outputs:
         - xxhash
         - zlib
         - zstd
-        # Required for roofit_multiprocess
-        - cppzmq
-        # Required zmq_ppoll API added in v4.3.5
-        - zeromq
-        # Need to request drafts API
-        # Note that zeromq and zeromq * drafts_* are both required
-        # c.f. https://github.com/conda-forge/root-feedstock/pull/292#discussion_r2334082389
-        - zeromq * drafts_*
-        - llvm ${{ clang_version }}.*
+        - llvm ${{ clang_version }}.* ${{ clang_patches_version }}*
         - llvm-openmp ${{ clang_version }}.*
-        - llvmdev ${{ clang_version }}.*
+        - llvmdev ${{ clang_version }}.* ${{ clang_patches_version }}*
         - clangdev ${{ clang_version }}.* ${{ clang_patches_version }}*
       run:
         - root_cxx_standard ==${{ root_cxx_std }}
+        - ${{ pin_subpackage('root-openui5', exact=True) }}
         - python
         - libpython
         - numpy
@@ -219,6 +296,7 @@ outputs:
       - files:
           recipe:
             - test.cpp
+            - test_macos_interpreter_flags.C
         script:
           - export CLING_VERBOSE=1
           - root -l -b -q -x
@@ -226,21 +304,78 @@ outputs:
           - "root -b -l -q -x -e '2+3; 0'"
           - "root -b -l -q -x -e 'gSystem->LoadAllLibraries(); 0'"
           - "root -b -l -q -x -e 'gStyle->SetCanvasPreferGL(kTRUE); TCanvas c; if (!c.UseGL()) { throw std::runtime_error(\"OpenGL does not appear to be working\"); }'"
-          - "root -b -l -q -x \"${PREFIX}/tutorials/analysis/tree/run_h1analysis.C\""
           - if: not ppc64le
             then: "XrdSecPROTOCOL=unix python -c \"import ROOT; ROOT.EnableImplicitMT(); rdf = ROOT.RDataFrame('DecayTree', 'root://eospublic.cern.ch//eos/opendata/lhcb/AntimatterMatters2017/data/B2HHH_MagnetUp.root'); print(rdf.AsNumpy(['H1_PX']))\""
           - root -l -b -q -x test.cpp++
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <Python.h>')\""
-          - if: not (osx and arm64) and build_platform == target_platform
+          # Headers outside the std module must match the ones it was built
+          # from (patch 0009), and no drift warning is expected (patch 0010)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <latch>\\n#include <barrier>\\n#include <print>')\""
+          - test -d "${PREFIX}/etc/cling/sysheaders"
+          - if: osx
+            then: "python -c \"import ROOT; assert ROOT.gInterpreter.Declare(open('test_macos_interpreter_flags.C').read()); assert ROOT.test_macos_interpreter_flags('${{ c_stdlib_version }}') == 0\""
+          - if: linux
+            then:
+              - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <sys/socket.h>\\n#include <netinet/in.h>\\n#include <poll.h>')\""
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
+          - if: build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
+
+    about:
+      # Besides ROOT itself (LGPL-2.1-or-later), root_base contains MathMore
+      # (GPL-2.0-or-later), clad (LGPL-3.0), civetweb, JSROOT and RenderCore
+      # (MIT), d3 (ISC), the GNU FreeFont (GPL-3.0-or-later WITH
+      # Font-exception-2.0), TeX Gyre (GUST Font License), Droid (Apache-2.0),
+      # STIX and Liberation fonts and atlases rendered from them (OFL-1.1),
+      # Microsoft's core fonts (under their EULA, fonts/LICENSE),
+      # LLVM/Clang, statically linked,
+      # and clang's resource headers (Apache-2.0 WITH LLVM-exception), and the
+      # C/C++ standard library headers its C++ modules are built from (patch
+      # 0009): libstdc++, glibc and Linux kernel headers on Linux; libc++ and
+      # the C headers of the macOS SDK on macOS.
+      license: ${{ "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause" if linux else "LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND APSL-2.0 AND BSD-4-Clause-UC AND BSD-3-Clause AND BSD-2-Clause AND ISC AND CMU-Mach" }}
+      license_file:
+        - root-source/LICENSE
+        - root-source/LGPL2_1.txt
+        - licenses/GPL-2.0-or-later.txt
+        - licenses/LGPL-3.0-only.txt
+        - licenses/Font-exception-2.0.txt
+        - root-source/fonts/MANIFEST-TeX-Gyre-Heros.txt
+        - root-source/fonts/LICENSE
+        - licenses/ISC.txt
+        - licenses/GPL-3.0-or-later.txt
+        - licenses/MIT.txt
+        - licenses/OFL-1.1.txt
+        - licenses/Apache-2.0.txt
+        - licenses/LLVM-exception.txt
+        - licenses/BSD-3-Clause.txt
+        - if: linux
+          then:
+            - licenses/GCC-exception-3.1.txt
+            - licenses/BSL-1.0.txt
+            - licenses/LGPL-2.1-or-later.txt
+            - licenses/GPL-2.0-only.txt
+            - licenses/Linux-syscall-note.txt
+        - if: osx
+          then:
+            - licenses/APSL-2.0.txt
+            - licenses/BSD-4-Clause-UC.txt
+            - licenses/BSD-2-Clause.txt
+            - licenses/CMU-Mach.txt
 
   - package:
       name: root
+    build:
+      # Same variant preference as root_base: without it the root builds of a
+      # given version would tie on build number and the default C++ standard
+      # would be left to hash ordering.
+      number: ${{ variant_build_number }}
     requirements:
       host:
         - ${{ pin_subpackage('root_base', exact=True) }}
         - python
       run:
+        - ${{ pin_subpackage('root-tutorials', exact=True) }}
         - ${{ pin_subpackage('root_base', exact=True) }}
         - root_cxx_standard ==${{ root_cxx_std }}
         - python
@@ -259,16 +394,137 @@ outputs:
             - test.cpp
             - test_pyroot.py
             - test_roofit_multiprocess.py
+            - test_system_headers.py
         script:
+          # Unlike root_base's, this environment activates the compiler, which
+          # on macOS selects a newer SDK than the build's: clang's builtin
+          # headers must still resolve (patch 0003), the C headers must come
+          # from the bundled SDK of the build (patch 0009) and the SDK must not
+          # be reported as drifted (patch 0010)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
+          - python test_system_headers.py
+          - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
           - if: python < unsupported_numba_pyversion
-            then: python ${PREFIX}/tutorials/analysis/dataframe/df038_NumbaDeclare.py
+            then: python ${PREFIX}/share/doc/root/tutorials/analysis/dataframe/df038_NumbaDeclare.py
           - root -l -b -q -x test.cpp
           - "root -b -l -q -x -e 'gSystem->LoadAllLibraries(); 0'"
-          - "root -b -l -q -x \"${PREFIX}/tutorials/analysis/tree/run_h1analysis.C\""
+          - "root -b -l -q -x \"${PREFIX}/share/doc/root/tutorials/analysis/tree/run_h1analysis.C\""
           - root -l -b -q -x test.cpp++
           - "jupyter-kernelspec list | grep ' root '"
+      # ROOT's own post-install test project, as run by root-ci.yml: builds
+      # against the installed ROOT with CMake and with root-config, and runs
+      # hsimple, PyROOT and ACLiC from Python
+      - files:
+          source:
+            - root-source/test/PostInstall/
+            - root-source/tutorials/hsimple.C
+            - root-source/builtins/openui5/CheckOpenUI5.cmake
+        requirements:
+          run:
+            - cmake
+            - ninja
+        script:
+          # On Linux the compilers are installed but not activated, so CMake
+          # would not find them: use ROOT's own. On macOS CMake finds clang++.
+          - if: linux
+            then: cmake -S root-source/test/PostInstall -B post-install -G Ninja -DCMAKE_PREFIX_PATH="${PREFIX}" -DCMAKE_C_COMPILER="$(root-config --cc)" -DCMAKE_CXX_COMPILER="$(root-config --cxx)"
+            else: cmake -S root-source/test/PostInstall -B post-install -G Ninja -DCMAKE_PREFIX_PATH="${PREFIX}"
+          - cmake --build post-install
+          - ctest --test-dir post-install --output-on-failure
+          # Every openui5 module ROOT's web GUIs reference survived the trimming
+          # of root-openui5 (patch 0006)
+          - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -DUI5_DIR="${PREFIX}/ui5" -DJSROOT_DIR="${PREFIX}/js/modules" -P root-source/builtins/openui5/CheckOpenUI5.cmake
+
+  - package:
+      name: root-tutorials
+      version: ${{ tag_name | replace("-", ".") }}
+    build:
+      noarch: generic
+      # Identical in every job, see root-openui5 below.
+      string: ${{ build_number }}
+      variant:
+        use_keys:
+          - python
+          - root_cxx_std
+      script:
+        # A plain copy of the source tree, as ROOT's own install does, to
+        # CMAKE_INSTALL_TUTDIR; only hsimple.root is generated by the build and
+        # stays in root_base.
+        - mkdir -p "${PREFIX}/share/doc/root/tutorials"
+        - cp -R "${SRC_DIR}/root-source/tutorials/." "${PREFIX}/share/doc/root/tutorials/"
+    requirements:
+      run_constraints:
+        - root_base ${{ tag_name | replace("-", ".") }}.*
+    tests:
+      - package_contents:
+          files:
+            exists:
+              - share/doc/root/tutorials/hsimple.C
+              - share/doc/root/tutorials/analysis/tree/run_h1analysis.C
+            not_exists:
+              - share/doc/root/tutorials/hsimple.root
+    about:
+      # A few tutorials are GPL-3.0-or-later (analysis/unfold/testUnfold*.C),
+      # and the bootstrap copy of the web GUI tutorials is MIT
+      license: LGPL-2.1-or-later AND GPL-3.0-or-later AND MIT
+      license_file:
+        - root-source/LICENSE
+        - root-source/LGPL2_1.txt
+        - licenses/GPL-3.0-or-later.txt
+        - licenses/MIT.txt
+      summary: Tutorials for the ROOT data analysis framework
+
+  - package:
+      name: root-openui5
+      version: ${{ openui5_version }}
+    build:
+      noarch: generic
+      # Identical in every job; the ROOT version in the string keeps the files
+      # of different ROOT releases, which may trim differently, apart.
+      string: root${{ tag_name | replace("-", "") }}_${{ build_number }}
+      variant:
+        # conda-smithy splits CI jobs only by the variant keys that every
+        # output uses; see root_cxx_standard below.
+        use_keys:
+          - python
+          - root_cxx_std
+      script:
+        - mkdir -p "${PREFIX}/ui5/distribution"
+        - cmake -E chdir "${PREFIX}/ui5/distribution" cmake -E tar xf "${SRC_DIR}/root-downloads/openui5-runtime-${{ openui5_version }}.zip"
+        # Keep only what ROOT's web GUIs use, with the script added by patches 0004 and 0005
+        - cmake -DOPENUI5_DIR="${PREFIX}/ui5/distribution" -P "${SRC_DIR}/root-source/builtins/openui5/TrimOpenUI5.cmake"
+        - cp "${PREFIX}/ui5/distribution/LICENSE.txt" "${SRC_DIR}/openui5-LICENSE.txt"
+        - cp "${PREFIX}/ui5/distribution/THIRDPARTY.txt" "${SRC_DIR}/openui5-THIRDPARTY.txt"
+    requirements:
+      build:
+        - cmake
+    tests:
+      - package_contents:
+          files:
+            exists:
+              - ui5/distribution/resources/sap-ui-core.js
+              - ui5/distribution/resources/sap/m/library-preload.js
+              - ui5/distribution/resources/sap/ui/core/themes/sap_fiori_3/library.css
+            not_exists:
+              - ui5/distribution/resources/**/*-dbg.js
+              - ui5/distribution/resources/**/*.map
+    about:
+      # OpenUI5 itself, and the third-party components in THIRDPARTY.txt that
+      # survive the trimming (KLayJS, EPL-1.0, does not; JSON in JS is in the
+      # public domain)
+      license: Apache-2.0 AND MIT AND BSD-3-Clause AND ISC AND Unicode-3.0
+      license_file:
+        - openui5-LICENSE.txt
+        - openui5-THIRDPARTY.txt
+        - licenses/MIT.txt
+        - licenses/BSD-3-Clause.txt
+        - licenses/ISC.txt
+        - licenses/Unicode-3.0.txt
+      summary: The parts of the OpenUI5 runtime that ROOT's web-based GUIs use
+      homepage: https://openui5.org/
+      repository: https://github.com/UI5/openui5
 
   - package:
       name: root_cxx_standard
@@ -292,8 +548,10 @@ outputs:
           - exit 0
 
 about:
-  license: LGPL-2.1-only
-  license_file: root-source/LICENSE
+  license: LGPL-2.1-or-later
+  license_file:
+    - root-source/LICENSE
+    - root-source/LGPL2_1.txt
   summary: |
     ROOT is a unified software package for the storage, processing, and analysis of scientific data: from its
     acquisition to the final visualization in form of highly customizable, publication-ready plots. It is reliable,
@@ -301,7 +559,7 @@ about:
     results obtained per unit cost, both of human effort and computing resources. ROOT is performance critical software
     written in C++ and enables rapid prototyping powered by a unique C++ compliant interpreter called Cling. Cling also
     enables performant C++ type introspection which is a building block of automatic interoperability with Python.
-    Thanks to its dynamic Python bindings, leveraging the cppyy technology, ROOT offers efficient, on-demand C++/Python
+    Thanks to its dynamic Python bindings, built on the cppjit library and CppInterOp, ROOT offers efficient, on-demand C++/Python
     interoperability in a uniform cross-language execution environment.
   description: |
     While the feature set of the ROOT framework is vast and not everything can be supported in the conda distribution,
@@ -311,8 +569,10 @@ about:
     * `python` followed by `import ROOT` to access all ROOT functionalities via the Python bindings.
     * `root --notebook` will start a notebook server with a ROOT kernel choice.
     * `rootbrowse` will open a TBrowser session so you can look through files.
-    * `root -b -q -l $ROOTSYS/tutorials/analysis/dataframe/df013_InspectAnalysis.C` will run a DataFrame example with an animated plot.
+    * `root -b -q -l $(root-config --tutdir)/analysis/dataframe/df013_InspectAnalysis.C` (from root-tutorials, installed with root) will run a DataFrame example with an animated plot.
     * `root -b -q -l -n -e "std::cout << TROOT::GetTutorialDir() << std::endl;"` will print the tutorial dir.
+
+    Since ROOT 6.42, the tutorials are in `$CONDA_PREFIX/share/doc/root/tutorials` instead of `$CONDA_PREFIX/tutorials`.
 
     See the post [here](https://iscinumpy.gitlab.io/post/root-conda/) for more information about using this Conda package.
 

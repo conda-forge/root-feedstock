@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Fri, 4 Dec 2026 12:47:19 +0100
+Subject: [PATCH] [cppinterop] Initialize only the LLVM targets CppInterOp
+ links against
+
+Backport of compiler-research/CppInterOp#1195 (not yet merged).
+
+llvm::InitializeAll*() references every backend the LLVM was built with,
+which pulled all backends of an external LLVM into libCling. Generate the list
+of targets from LLVM_TARGETS_TO_BUILD (with the asm parsers/printers taken
+from the LLVM's AsmParsers.def/AsmPrinters.def) into BakedArgs.h at configure
+time and initialize only these.
+
+Upstream: https://github.com/root-project/root/pull/24495 (backport of https://github.com/compiler-research/CppInterOp/pull/1195)
+---
+ .../CppInterOp/lib/CppInterOp/CMakeLists.txt  | 40 +++++++++++++++++++
+ .../CppInterOp/lib/CppInterOp/CppInterOp.cpp  | 34 +++++++++++++---
+ 2 files changed, 68 insertions(+), 6 deletions(-)
+
+diff --git a/interpreter/CppInterOp/lib/CppInterOp/CMakeLists.txt b/interpreter/CppInterOp/lib/CppInterOp/CMakeLists.txt
+index cc185f6fba..3896a48913 100644
+--- a/interpreter/CppInterOp/lib/CppInterOp/CMakeLists.txt
++++ b/interpreter/CppInterOp/lib/CppInterOp/CMakeLists.txt
+@@ -364,4 +364,44 @@ if(_clang_resource_dir)
+   _baked_string_define(_baked_defines CPPINTEROP_CLANG_RESOURCE_DIR
+     "${_clang_resource_dir}")
+ endif()
++# Initialize only the LLVM targets CppInterOp links (LLVM_TARGETS_TO_BUILD, see
++# LLVM_LINK_COMPONENTS): llvm::InitializeAll*() references every backend the
++# LLVM was built with, pulling all of them into the link even when an embedding
++# project restricts LLVM_TARGETS_TO_BUILD. AsmParsers.def and AsmPrinters.def
++# tell which targets have an asm parser/printer. Without these defines (e.g. if
++# the .def files cannot be found), CppInterOp.cpp uses llvm::InitializeAll*().
++set(_llvm_config_dir)
++foreach(_dir ${LLVM_INCLUDE_DIRS} ${LLVM_INCLUDE_DIR})
++  if(EXISTS "${_dir}/llvm/Config/AsmPrinters.def")
++    set(_llvm_config_dir "${_dir}/llvm/Config")
++    break()
++  endif()
++endforeach()
++if(_llvm_config_dir AND LLVM_TARGETS_TO_BUILD)
++  file(STRINGS "${_llvm_config_dir}/AsmPrinters.def" _llvm_asm_printers
++       REGEX "^LLVM_ASM_PRINTER\\(")
++  file(STRINGS "${_llvm_config_dir}/AsmParsers.def" _llvm_asm_parsers
++       REGEX "^LLVM_ASM_PARSER\\(")
++  set(_targets "")
++  set(_asm_printers "")
++  set(_asm_parsers "")
++  foreach(_target ${LLVM_TARGETS_TO_BUILD})
++    string(APPEND _targets " X(${_target})")
++    if("LLVM_ASM_PRINTER(${_target})" IN_LIST _llvm_asm_printers)
++      string(APPEND _asm_printers " X(${_target})")
++    endif()
++    if("LLVM_ASM_PARSER(${_target})" IN_LIST _llvm_asm_parsers)
++      string(APPEND _asm_parsers " X(${_target})")
++    endif()
++  endforeach()
++  string(APPEND _baked_defines
++    "#define CPPINTEROP_FOR_EACH_LLVM_TARGET(X)${_targets}\n"
++    "#define CPPINTEROP_FOR_EACH_LLVM_ASM_PRINTER(X)${_asm_printers}\n"
++    "#define CPPINTEROP_FOR_EACH_LLVM_ASM_PARSER(X)${_asm_parsers}\n")
++  message(STATUS "LLVM targets to initialize: ${LLVM_TARGETS_TO_BUILD}")
++else()
++  message(WARNING "llvm/Config/AsmPrinters.def not found in "
++    "${LLVM_INCLUDE_DIRS}, CppInterOp will initialize all LLVM targets")
++endif()
++
+ configure_file(BakedArgs.h.in ${CMAKE_CURRENT_BINARY_DIR}/BakedArgs.h @ONLY)
+diff --git a/interpreter/CppInterOp/lib/CppInterOp/CppInterOp.cpp b/interpreter/CppInterOp/lib/CppInterOp/CppInterOp.cpp
+index 7c9736e73e..8849734899 100644
+--- a/interpreter/CppInterOp/lib/CppInterOp/CppInterOp.cpp
++++ b/interpreter/CppInterOp/lib/CppInterOp/CppInterOp.cpp
+@@ -207,6 +207,33 @@ struct InterpreterShutdown {
+   }
+ };
+ 
++// Initialize all linked targets (required for device offloading). The list
++// comes from LLVM_TARGETS_TO_BUILD (see BakedArgs.h): unlike
++// llvm::InitializeAll*(), it does not reference the backends of the LLVM that
++// are not linked.
++static void InitializeLinkedTargets() {
++#ifdef CPPINTEROP_FOR_EACH_LLVM_TARGET
++#define CPPINTEROP_INIT_TARGET(T)                                              \
++  LLVMInitialize##T##TargetInfo();                                             \
++  LLVMInitialize##T##Target();                                                 \
++  LLVMInitialize##T##TargetMC();
++#define CPPINTEROP_INIT_ASM_PARSER(T) LLVMInitialize##T##AsmParser();
++#define CPPINTEROP_INIT_ASM_PRINTER(T) LLVMInitialize##T##AsmPrinter();
++  CPPINTEROP_FOR_EACH_LLVM_TARGET(CPPINTEROP_INIT_TARGET)
++  CPPINTEROP_FOR_EACH_LLVM_ASM_PARSER(CPPINTEROP_INIT_ASM_PARSER)
++  CPPINTEROP_FOR_EACH_LLVM_ASM_PRINTER(CPPINTEROP_INIT_ASM_PRINTER)
++#undef CPPINTEROP_INIT_TARGET
++#undef CPPINTEROP_INIT_ASM_PARSER
++#undef CPPINTEROP_INIT_ASM_PRINTER
++#else
++  llvm::InitializeAllTargetInfos();
++  llvm::InitializeAllTargets();
++  llvm::InitializeAllTargetMCs();
++  llvm::InitializeAllAsmParsers();
++  llvm::InitializeAllAsmPrinters();
++#endif
++}
++
+ // Function-static storage for interpreters
+ static std::deque<InterpreterInfo>&
+ GetInterpreters(bool SetCrashHandler = true) {
+@@ -219,12 +246,7 @@ GetInterpreters(bool SetCrashHandler = true) {
+     if (getenv("CPPINTEROP_LOG") != nullptr)
+       CppInterOp::Tracing::InitTracing();
+ 
+-    // Initialize all targets (required for device offloading)
+-    llvm::InitializeAllTargetInfos();
+-    llvm::InitializeAllTargets();
+-    llvm::InitializeAllTargetMCs();
+-    llvm::InitializeAllAsmParsers();
+-    llvm::InitializeAllAsmPrinters();
++    InitializeLinkedTargets();
+ 
+     // Pipe / OOM / crash handlers replicate what InitLLVM did before it was
+     // dropped. Skipped when the host owns LLVM -- they're its decision.
+-- 
+2.47.1
+

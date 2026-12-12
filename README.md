@@ -3,9 +3,13 @@ About root-feedstock
 
 Feedstock license: [BSD-3-Clause](https://github.com/conda-forge/root-feedstock/blob/main/LICENSE.txt)
 
+
+About root
+----------
+
 Home: https://root.cern/
 
-Package license: LGPL-2.1-only
+Package license: LGPL-2.1-or-later
 
 Summary: ROOT is a unified software package for the storage, processing, and analysis of scientific data: from its
 acquisition to the final visualization in form of highly customizable, publication-ready plots. It is reliable,
@@ -13,7 +17,7 @@ performant and well supported, easy to use and obtain, and strives to maximize t
 results obtained per unit cost, both of human effort and computing resources. ROOT is performance critical software
 written in C++ and enables rapid prototyping powered by a unique C++ compliant interpreter called Cling. Cling also
 enables performant C++ type introspection which is a building block of automatic interoperability with Python.
-Thanks to its dynamic Python bindings, leveraging the cppyy technology, ROOT offers efficient, on-demand C++/Python
+Thanks to its dynamic Python bindings, built on the cppjit library and CppInterOp, ROOT offers efficient, on-demand C++/Python
 interoperability in a uniform cross-language execution environment.
 
 Development: https://github.com/root-project/root/
@@ -27,8 +31,119 @@ this package aims at enabling most of the features of ROOT. Here are a few thing
 * `python` followed by `import ROOT` to access all ROOT functionalities via the Python bindings.
 * `root --notebook` will start a notebook server with a ROOT kernel choice.
 * `rootbrowse` will open a TBrowser session so you can look through files.
-* `root -b -q -l $ROOTSYS/tutorials/analysis/dataframe/df013_InspectAnalysis.C` will run a DataFrame example with an animated plot.
+* `root -b -q -l $(root-config --tutdir)/analysis/dataframe/df013_InspectAnalysis.C` (from root-tutorials, installed with root) will run a DataFrame example with an animated plot.
 * `root -b -q -l -n -e "std::cout << TROOT::GetTutorialDir() << std::endl;"` will print the tutorial dir.
+
+Since ROOT 6.42, the tutorials are in `$CONDA_PREFIX/share/doc/root/tutorials` instead of `$CONDA_PREFIX/tutorials`.
+
+See the post [here](https://iscinumpy.gitlab.io/post/root-conda/) for more information about using this Conda package.
+
+The ROOT package will prepare the required compilers. Everything in Conda is symlinked into
+`$CONDA_PREFIX` if you build things by hand; tools like CMake should find it automatically.
+
+There is also a `root_base` package, with minimal dependecies, that libraries should depend on this to avoid
+having a runtime dependency on the `compilers` package. In most cases users should use the `root` package directly,
+since it adds more features (taking care of their dependencies) to facilitate usage of the ROOT Python bindings.
+
+About root_base
+---------------
+
+Home: https://root.cern/
+
+Package license: LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception AND GPL-3.0-or-later WITH GCC-exception-3.1 AND BSL-1.0 AND GPL-2.0-only WITH Linux-syscall-note AND BSD-3-Clause
+
+Summary: ROOT is a unified software package for the storage, processing, and analysis of scientific data: from its
+acquisition to the final visualization in form of highly customizable, publication-ready plots. It is reliable,
+performant and well supported, easy to use and obtain, and strives to maximize the quantity and impact of scientific
+results obtained per unit cost, both of human effort and computing resources. ROOT is performance critical software
+written in C++ and enables rapid prototyping powered by a unique C++ compliant interpreter called Cling. Cling also
+enables performant C++ type introspection which is a building block of automatic interoperability with Python.
+Thanks to its dynamic Python bindings, built on the cppjit library and CppInterOp, ROOT offers efficient, on-demand C++/Python
+interoperability in a uniform cross-language execution environment.
+
+Development: https://github.com/root-project/root/
+
+Documentation: https://root.cern/documentation
+
+While the feature set of the ROOT framework is vast and not everything can be supported in the conda distribution,
+this package aims at enabling most of the features of ROOT. Here are a few things to try:
+
+* `root`: you can start up a session and see the splash screen; Control-D to exit.
+* `python` followed by `import ROOT` to access all ROOT functionalities via the Python bindings.
+* `root --notebook` will start a notebook server with a ROOT kernel choice.
+* `rootbrowse` will open a TBrowser session so you can look through files.
+* `root -b -q -l $(root-config --tutdir)/analysis/dataframe/df013_InspectAnalysis.C` (from root-tutorials, installed with root) will run a DataFrame example with an animated plot.
+* `root -b -q -l -n -e "std::cout << TROOT::GetTutorialDir() << std::endl;"` will print the tutorial dir.
+
+Since ROOT 6.42, the tutorials are in `$CONDA_PREFIX/share/doc/root/tutorials` instead of `$CONDA_PREFIX/tutorials`.
+
+See the post [here](https://iscinumpy.gitlab.io/post/root-conda/) for more information about using this Conda package.
+
+The ROOT package will prepare the required compilers. Everything in Conda is symlinked into
+`$CONDA_PREFIX` if you build things by hand; tools like CMake should find it automatically.
+
+There is also a `root_base` package, with minimal dependecies, that libraries should depend on this to avoid
+having a runtime dependency on the `compilers` package. In most cases users should use the `root` package directly,
+since it adds more features (taking care of their dependencies) to facilitate usage of the ROOT Python bindings.
+
+About root-openui5
+------------------
+
+Home: https://openui5.org/
+
+Package license: Apache-2.0 AND MIT AND BSD-3-Clause AND ISC AND Unicode-3.0
+
+Summary: The parts of the OpenUI5 runtime that ROOT's web-based GUIs use
+
+Development: https://github.com/UI5/openui5
+
+Documentation: https://root.cern/documentation
+
+While the feature set of the ROOT framework is vast and not everything can be supported in the conda distribution,
+this package aims at enabling most of the features of ROOT. Here are a few things to try:
+
+* `root`: you can start up a session and see the splash screen; Control-D to exit.
+* `python` followed by `import ROOT` to access all ROOT functionalities via the Python bindings.
+* `root --notebook` will start a notebook server with a ROOT kernel choice.
+* `rootbrowse` will open a TBrowser session so you can look through files.
+* `root -b -q -l $(root-config --tutdir)/analysis/dataframe/df013_InspectAnalysis.C` (from root-tutorials, installed with root) will run a DataFrame example with an animated plot.
+* `root -b -q -l -n -e "std::cout << TROOT::GetTutorialDir() << std::endl;"` will print the tutorial dir.
+
+Since ROOT 6.42, the tutorials are in `$CONDA_PREFIX/share/doc/root/tutorials` instead of `$CONDA_PREFIX/tutorials`.
+
+See the post [here](https://iscinumpy.gitlab.io/post/root-conda/) for more information about using this Conda package.
+
+The ROOT package will prepare the required compilers. Everything in Conda is symlinked into
+`$CONDA_PREFIX` if you build things by hand; tools like CMake should find it automatically.
+
+There is also a `root_base` package, with minimal dependecies, that libraries should depend on this to avoid
+having a runtime dependency on the `compilers` package. In most cases users should use the `root` package directly,
+since it adds more features (taking care of their dependencies) to facilitate usage of the ROOT Python bindings.
+
+About root-tutorials
+--------------------
+
+Home: https://root.cern/
+
+Package license: LGPL-2.1-or-later AND GPL-3.0-or-later AND MIT
+
+Summary: Tutorials for the ROOT data analysis framework
+
+Development: https://github.com/root-project/root/
+
+Documentation: https://root.cern/documentation
+
+While the feature set of the ROOT framework is vast and not everything can be supported in the conda distribution,
+this package aims at enabling most of the features of ROOT. Here are a few things to try:
+
+* `root`: you can start up a session and see the splash screen; Control-D to exit.
+* `python` followed by `import ROOT` to access all ROOT functionalities via the Python bindings.
+* `root --notebook` will start a notebook server with a ROOT kernel choice.
+* `rootbrowse` will open a TBrowser session so you can look through files.
+* `root -b -q -l $(root-config --tutdir)/analysis/dataframe/df013_InspectAnalysis.C` (from root-tutorials, installed with root) will run a DataFrame example with an animated plot.
+* `root -b -q -l -n -e "std::cout << TROOT::GetTutorialDir() << std::endl;"` will print the tutorial dir.
+
+Since ROOT 6.42, the tutorials are in `$CONDA_PREFIX/share/doc/root/tutorials` instead of `$CONDA_PREFIX/tutorials`.
 
 See the post [here](https://iscinumpy.gitlab.io/post/root-conda/) for more information about using this Conda package.
 
@@ -64,115 +179,59 @@ Current build status
         <table>
           <thead><tr><th>Variant</th><th>Status</th></tr></thead>
           <tbody><tr>
-              <td>osx_64_python3.11.____cpythonroot_cxx_std20</td>
+              <td>osx_64_python3.11.____cpython</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.11.____cpythonroot_cxx_std20" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.11.____cpython" alt="variant">
                 </a>
               </td>
             </tr><tr>
-              <td>osx_64_python3.11.____cpythonroot_cxx_std23</td>
+              <td>osx_64_python3.12.____cpython</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.11.____cpythonroot_cxx_std23" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.12.____cpython" alt="variant">
                 </a>
               </td>
             </tr><tr>
-              <td>osx_64_python3.12.____cpythonroot_cxx_std20</td>
+              <td>osx_64_python3.13.____cp313</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.12.____cpythonroot_cxx_std20" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.13.____cp313" alt="variant">
                 </a>
               </td>
             </tr><tr>
-              <td>osx_64_python3.12.____cpythonroot_cxx_std23</td>
+              <td>osx_64_python3.14.____cp314</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.12.____cpythonroot_cxx_std23" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.14.____cp314" alt="variant">
                 </a>
               </td>
             </tr><tr>
-              <td>osx_64_python3.13.____cp313root_cxx_std20</td>
+              <td>osx_arm64_python3.11.____cpython</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.13.____cp313root_cxx_std20" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.11.____cpython" alt="variant">
                 </a>
               </td>
             </tr><tr>
-              <td>osx_64_python3.13.____cp313root_cxx_std23</td>
+              <td>osx_arm64_python3.12.____cpython</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.13.____cp313root_cxx_std23" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.12.____cpython" alt="variant">
                 </a>
               </td>
             </tr><tr>
-              <td>osx_64_python3.14.____cp314root_cxx_std20</td>
+              <td>osx_arm64_python3.13.____cp313</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.14.____cp314root_cxx_std20" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.13.____cp313" alt="variant">
                 </a>
               </td>
             </tr><tr>
-              <td>osx_64_python3.14.____cp314root_cxx_std23</td>
+              <td>osx_arm64_python3.14.____cp314</td>
               <td>
                 <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_64_python3.14.____cp314root_cxx_std23" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.11.____cpythonroot_cxx_std20</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.11.____cpythonroot_cxx_std20" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.11.____cpythonroot_cxx_std23</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.11.____cpythonroot_cxx_std23" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.12.____cpythonroot_cxx_std20</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.12.____cpythonroot_cxx_std20" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.12.____cpythonroot_cxx_std23</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.12.____cpythonroot_cxx_std23" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.13.____cp313root_cxx_std20</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.13.____cp313root_cxx_std20" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.13.____cp313root_cxx_std23</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.13.____cp313root_cxx_std23" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.14.____cp314root_cxx_std20</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.14.____cp314root_cxx_std20" alt="variant">
-                </a>
-              </td>
-            </tr><tr>
-              <td>osx_arm64_python3.14.____cp314root_cxx_std23</td>
-              <td>
-                <a href="https://dev.azure.com/conda-forge/feedstock-builds/_build/latest?definitionId=2612&branchName=main">
-                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.14.____cp314root_cxx_std23" alt="variant">
+                  <img src="https://dev.azure.com/conda-forge/feedstock-builds/_apis/build/status/root-feedstock?branchName=main&jobName=osx&configuration=osx%20osx_arm64_python3.14.____cp314" alt="variant">
                 </a>
               </td>
             </tr>
@@ -189,6 +248,8 @@ Current release info
 | Name | Downloads | Version | Platforms |
 | --- | --- | --- | --- |
 | [![Conda Recipe](https://img.shields.io/badge/recipe-root-green.svg)](https://anaconda.org/conda-forge/root) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root.svg)](https://anaconda.org/conda-forge/root) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root.svg)](https://anaconda.org/conda-forge/root) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root.svg)](https://anaconda.org/conda-forge/root) |
+| [![Conda Recipe](https://img.shields.io/badge/recipe-root--openui5-green.svg)](https://anaconda.org/conda-forge/root-openui5) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root-openui5.svg)](https://anaconda.org/conda-forge/root-openui5) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root-openui5.svg)](https://anaconda.org/conda-forge/root-openui5) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root-openui5.svg)](https://anaconda.org/conda-forge/root-openui5) |
+| [![Conda Recipe](https://img.shields.io/badge/recipe-root--tutorials-green.svg)](https://anaconda.org/conda-forge/root-tutorials) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root-tutorials.svg)](https://anaconda.org/conda-forge/root-tutorials) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root-tutorials.svg)](https://anaconda.org/conda-forge/root-tutorials) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root-tutorials.svg)](https://anaconda.org/conda-forge/root-tutorials) |
 | [![Conda Recipe](https://img.shields.io/badge/recipe-root__base-green.svg)](https://anaconda.org/conda-forge/root_base) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root_base.svg)](https://anaconda.org/conda-forge/root_base) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root_base.svg)](https://anaconda.org/conda-forge/root_base) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root_base.svg)](https://anaconda.org/conda-forge/root_base) |
 | [![Conda Recipe](https://img.shields.io/badge/recipe-root__cxx__standard-green.svg)](https://anaconda.org/conda-forge/root_cxx_standard) | [![Conda Downloads](https://img.shields.io/conda/dn/conda-forge/root_cxx_standard.svg)](https://anaconda.org/conda-forge/root_cxx_standard) | [![Conda Version](https://img.shields.io/conda/vn/conda-forge/root_cxx_standard.svg)](https://anaconda.org/conda-forge/root_cxx_standard) | [![Conda Platforms](https://img.shields.io/conda/pn/conda-forge/root_cxx_standard.svg)](https://anaconda.org/conda-forge/root_cxx_standard) |
 
@@ -209,7 +270,7 @@ How to use
 <summary>With conda</summary>
 
 ```
-conda install root root_base root_cxx_standard
+conda install root root-openui5 root-tutorials root_base root_cxx_standard
 ```
 
 </details>
@@ -218,7 +279,7 @@ conda install root root_base root_cxx_standard
 <summary>With mamba</summary>
 
 ```
-mamba install root root_base root_cxx_standard
+mamba install root root-openui5 root-tutorials root_base root_cxx_standard
 ```
 
 </details>
@@ -228,9 +289,9 @@ mamba install root root_base root_cxx_standard
 
 ```
 # for adding to your local project
-pixi add root root_base root_cxx_standard
+pixi add root root-openui5 root-tutorials root_base root_cxx_standard
 # for installing globally
-pixi global install root root_base root_cxx_standard
+pixi global install root root-openui5 root-tutorials root_base root_cxx_standard
 ```
 
 </details>
