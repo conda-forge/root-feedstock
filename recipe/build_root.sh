@@ -59,6 +59,8 @@ CMAKE_PLATFORM_FLAGS+=("-DCMAKE_PREFIX_PATH=${PREFIX}")
 CMAKE_PLATFORM_FLAGS+=("-Dfail-on-missing=ON")
 # TODO: Switch this on?
 CMAKE_PLATFORM_FLAGS+=("-Dgnuinstall=OFF")
+# The GNU location for the tutorials, which gnuinstall=ON would also use
+CMAKE_PLATFORM_FLAGS+=("-DCMAKE_INSTALL_TUTDIR=share/doc/root/tutorials")
 CMAKE_PLATFORM_FLAGS+=("-Dshared=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dsoversion=ON")
 CMAKE_PLATFORM_FLAGS+=("-DCMAKE_CXX_STANDARD=${ROOT_CXX_STANDARD}")
