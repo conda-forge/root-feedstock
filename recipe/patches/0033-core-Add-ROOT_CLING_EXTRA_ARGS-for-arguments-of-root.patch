@@ -1,0 +1,321 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Fri, 4 Dec 2026 07:02:36 +0100
+Subject: [PATCH] [core] Add ROOT_CLING_EXTRA_ARGS for arguments of rootcling
+ and TCling
+
+The interpreter does not see the flags ROOT is compiled with, so e.g.
+-D_LIBCPP_DISABLE_AVAILABILITY in CMAKE_CXX_FLAGS makes the compiler and
+cling see different declarations in the standard library headers. As the
+C++ modules are not validated against the interpreter's arguments,
+rootcling and TCling must also agree.
+
+The arguments of ROOT_CLING_EXTRA_ARGS are compiled into rootcling and
+libCling, so that dictionaries, C++ modules, the PCH and the runtime
+interpreter all get the same ones, as defaults that rootcling's
+command-line arguments and EXTRA_CLING_ARGS can override. Changing the
+variable regenerates the dictionaries.
+
+Upstream: https://github.com/root-project/root/pull/24506
+---
+ CMakeLists.txt                               |   1 +
+ cmake/modules/RootBuildOptions.cmake         |   6 +
+ cmake/modules/RootConfiguration.cmake        |  17 +++
+ cmake/modules/RootMacros.cmake               |   7 ++
+ core/dictgen/src/rootcling_impl.cxx          |   8 ++
+ core/metacling/src/TCling.cxx                |   7 ++
+ core/metacling/test/CMakeLists.txt           |   5 +
+ core/metacling/test/TClingExtraArgsTests.cxx | 111 +++++++++++++++++++
+ 8 files changed, 162 insertions(+)
+ create mode 100644 core/metacling/test/TClingExtraArgsTests.cxx
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 30d3174489..d586e9e861 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -535,6 +535,7 @@ else()
+       ${__allIncludes} -I${CMAKE_BINARY_DIR}/include -I${CMAKE_SOURCE_DIR}/core
+     DEPENDS
+       rootcling ${__pch_dependencies} ${__pch_dictionaries}
++      ${CMAKE_BINARY_DIR}/ginclude/clingExtraArgs.h
+       ${CMAKE_SOURCE_DIR}/cmake/unix/makepchinput.py
+       ${CMAKE_SOURCE_DIR}/etc/dictpch/makepch.py
+   )
+diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
+index 4e6696a423..c467aec83e 100644
+--- a/cmake/modules/RootBuildOptions.cmake
++++ b/cmake/modules/RootBuildOptions.cmake
+@@ -205,6 +205,12 @@ option(_wheel_build "ROOT is being packaged as a wheel, do not install .dist-inf
+ 
+ set(gcctoolchain "" CACHE PATH "Set path to GCC toolchain used to build llvm/clang")
+ 
++# Arguments for the interpreter, both in rootcling and in TCling at runtime, e.g.
++# -D_LIBCPP_DISABLE_AVAILABILITY when libc++ is newer than the macOS deployment
++# target.
++set(ROOT_CLING_EXTRA_ARGS "" CACHE STRING
++    "Semicolon-separated list of arguments that rootcling and the runtime interpreter pass to cling")
++
+ # The source archives of the builtin_* options are downloaded during the build,
+ # into ROOT_DOWNLOAD_DIR: it is passed as DOWNLOAD_DIR to the ExternalProject_Add
+ # call of each archive builtin. An archive that is already there, named as on
+diff --git a/cmake/modules/RootConfiguration.cmake b/cmake/modules/RootConfiguration.cmake
+index 263e792aa5..313fc0cf9f 100644
+--- a/cmake/modules/RootConfiguration.cmake
++++ b/cmake/modules/RootConfiguration.cmake
+@@ -584,6 +584,23 @@ configure_file(${CMAKE_SOURCE_DIR}/config/rootrc.in ${CMAKE_BINARY_DIR}/etc/syst
+ # file used in TROOT.cxx, not need in include/ dir and not need to install
+ configure_file(${CMAKE_SOURCE_DIR}/config/RConfigOptions.in ginclude/RConfigOptions.h NEWLINE_STYLE UNIX)
+ 
++# ROOT_CLING_EXTRA_ARGS as C string literals for rootcling and TCling.
++set(clingextraargs)
++foreach(arg IN LISTS ROOT_CLING_EXTRA_ARGS)
++  string(REPLACE "\\" "\\\\" arg "${arg}")
++  string(REPLACE "\"" "\\\"" arg "${arg}")
++  string(APPEND clingextraargs "\"${arg}\", ")
++endforeach()
++file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/ginclude/clingExtraArgs.h CONTENT
++"#ifndef ROOT_clingExtraArgs
++#define ROOT_clingExtraArgs
++
++// ROOT_CLING_EXTRA_ARGS, as string literals each followed by a comma.
++#define R__CLING_EXTRA_ARGS @clingextraargs@
++
++#endif
++" @ONLY NEWLINE_STYLE UNIX)
++
+ configure_file(${CMAKE_SOURCE_DIR}/config/mimes.unix.in ${CMAKE_BINARY_DIR}/etc/root.mimes NEWLINE_STYLE UNIX)
+ # We need to have class.rules during configuration time to avoid silent error during generation of dictionary:
+ # Error in <TClass::ReadRules()>: Cannot find rules
+diff --git a/cmake/modules/RootMacros.cmake b/cmake/modules/RootMacros.cmake
+index 153673bc37..3d08e68159 100644
+--- a/cmake/modules/RootMacros.cmake
++++ b/cmake/modules/RootMacros.cmake
+@@ -828,6 +828,12 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
+         ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${dictionary_target}.dir/compiler_depend.internal)
+   endif()
+ 
++  # Regenerate ROOT's dictionaries when ROOT_CLING_EXTRA_ARGS changes.
++  set(cling_extra_args_dependency)
++  if(CMAKE_PROJECT_NAME STREQUAL ROOT)
++    set(cling_extra_args_dependency ${CMAKE_BINARY_DIR}/ginclude/clingExtraArgs.h)
++  endif()
++
+   #---call rootcling------------------------------------------
+   add_custom_command(
+     OUTPUT ${dictionary}.cxx ${pcm_name} ${rootmap_name} ${cpp_module_file}
+@@ -851,6 +857,7 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
+             ${MODULE_LIB_DEPENDENCY} ${ARG_EXTRA_DEPENDENCIES}
+             ${runtime_cxxmodule_dependencies}
+             ${cxx_std_stamp}
++            ${cling_extra_args_dependency}
+     COMMAND_EXPAND_LISTS
+   )
+ 
+diff --git a/core/dictgen/src/rootcling_impl.cxx b/core/dictgen/src/rootcling_impl.cxx
+index 2bdcc5f4d3..57687902b1 100644
+--- a/core/dictgen/src/rootcling_impl.cxx
++++ b/core/dictgen/src/rootcling_impl.cxx
+@@ -12,6 +12,7 @@
+ #include "rootclingCommandLineOptionsHelp.h"
+ 
+ #include "RConfigure.h"
++#include "clingExtraArgs.h"
+ #include "RConversionRuleParser.h"
+ #include <ROOT/RConfig.hxx>
+ #include <ROOT/FoundationUtils.hxx>
+@@ -32,6 +33,7 @@
+ #include <unordered_map>
+ #include <unordered_set>
+ #include <numeric>
++#include <initializer_list>
+ 
+ 
+ #ifdef _WIN32
+@@ -4153,6 +4155,11 @@ int RootClingMain(int argc,
+    // we have to copy it now.
+    auto clingArgsInterpreter = clingArgs;
+ 
++   // ROOT_CLING_EXTRA_ARGS, which TCling also passes at runtime. Inserted first
++   // so that rootcling's own arguments take precedence.
++   const std::initializer_list<const char *> clingExtraArgs{R__CLING_EXTRA_ARGS};
++   clingArgs.insert(clingArgs.begin() + 1, clingExtraArgs.begin(), clingExtraArgs.end());
++
+    if (gOptSharedLibFileName.empty()) {
+       gOptSharedLibFileName = gOptDictionaryFileName.getValue();
+    }
+@@ -4235,6 +4242,7 @@ int RootClingMain(int argc,
+       }
+       clingArgsC.push_back(clingArg.c_str());
+    }
++   clingArgsC.insert(clingArgsC.begin() + 1, clingExtraArgs.begin(), clingExtraArgs.end());
+ 
+ 
+    std::unique_ptr<cling::Interpreter> owningInterpPtr;
+diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
+index 2d94b78fb8..0eaa45f1fd 100644
+--- a/core/metacling/src/TCling.cxx
++++ b/core/metacling/src/TCling.cxx
+@@ -61,6 +61,7 @@ clang/LLVM technology.
+ #include "THashTable.h"
+ #include "RConversionRuleParser.h"
+ #include "RConfigure.h"
++#include "clingExtraArgs.h"
+ #define ROOT_compiledata_cxx
+ #include "compiledata.h"
+ #include "strlcpy.h"
+@@ -149,6 +150,7 @@ clang/LLVM technology.
+ #include <utility>
+ #include <vector>
+ #include <functional>
++#include <initializer_list>
+ #include <optional>
+ 
+ #ifndef R__WIN32
+@@ -1773,6 +1775,11 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
+       clingArgsStorage.push_back("-mllvm");
+       clingArgsStorage.push_back("-acpp-sscp");
+ #endif
++
++      // ROOT_CLING_EXTRA_ARGS, as passed by rootcling; EXTRA_CLING_ARGS can
++      // override them.
++      for (const char *arg : std::initializer_list<const char *>{R__CLING_EXTRA_ARGS})
++         clingArgsStorage.push_back(arg);
+    }
+ 
+    // Process externally passed arguments if present.
+diff --git a/core/metacling/test/CMakeLists.txt b/core/metacling/test/CMakeLists.txt
+index 15fab3c12c..fad0cf5209 100644
+--- a/core/metacling/test/CMakeLists.txt
++++ b/core/metacling/test/CMakeLists.txt
+@@ -32,6 +32,11 @@ ROOT_ADD_GTEST(
+ 
+ ROOT_ADD_GTEST(TClingLoadUnloadFile TClingLoadUnloadFileTests.cxx LIBRARIES Core RIO)
+ 
++# Skips its checks when ROOT_CLING_EXTRA_ARGS does not define or undefine macros.
++ROOT_ADD_GTEST(TClingExtraArgs TClingExtraArgsTests.cxx LIBRARIES Core INCLUDE_DIRS ${CMAKE_BINARY_DIR}/ginclude)
++target_compile_definitions(TClingExtraArgs PRIVATE ROOTCLING_EXECUTABLE="$<TARGET_FILE:rootcling>")
++add_dependencies(TClingExtraArgs rootcling)
++
+ if(pyroot)
+   ROOT_ADD_PYUNITTEST(MetaClingTests MetaClingTests.py)
+ endif()
+diff --git a/core/metacling/test/TClingExtraArgsTests.cxx b/core/metacling/test/TClingExtraArgsTests.cxx
+new file mode 100644
+index 0000000000..596dbb81e7
+--- /dev/null
++++ b/core/metacling/test/TClingExtraArgsTests.cxx
+@@ -0,0 +1,111 @@
++// Check that the preprocessor definitions given with the ROOT_CLING_EXTRA_ARGS
++// CMake variable reach both the runtime interpreter and rootcling, and that
++// they are only defaults for rootcling.
++
++#include "clingExtraArgs.h"
++
++#include "TInterpreter.h"
++
++#include <gtest/gtest.h>
++
++#include <cstdlib>
++#include <fstream>
++#include <initializer_list>
++#include <map>
++#include <optional>
++#include <string>
++
++namespace {
++
++/// The macros that ROOT_CLING_EXTRA_ARGS defines (with their value, if given)
++/// or undefines, in the order of the arguments: a later -D or -U wins.
++std::map<std::string, std::optional<std::string>> GetExtraMacros(bool &any)
++{
++   std::map<std::string, std::optional<std::string>> macros;
++   any = false;
++   for (std::string arg : std::initializer_list<const char *>{R__CLING_EXTRA_ARGS}) {
++      if (arg.size() < 3 || arg[0] != '-' || (arg[1] != 'D' && arg[1] != 'U'))
++         continue;
++      any = true;
++      std::string name = arg.substr(2);
++      std::optional<std::string> value;
++      auto eq = name.find('=');
++      if (eq != std::string::npos) {
++         value = name.substr(eq + 1);
++         name.resize(eq);
++      }
++      // -DNAME defines NAME as 1.
++      macros[name] = arg[1] == 'D' ? std::optional<std::string>(value.value_or("1")) : std::nullopt;
++   }
++   return macros;
++}
++
++/// Code that fails to compile unless the macros are (un)defined as expected.
++std::string GetCheckCode(const std::map<std::string, std::optional<std::string>> &macros)
++{
++   std::string code = "#include <string_view>\n"
++                      "#define TCLINGEXTRAARGS_STR_(x) #x\n"
++                      "#define TCLINGEXTRAARGS_STR(x) TCLINGEXTRAARGS_STR_(x)\n";
++   for (auto &[name, value] : macros) {
++      if (!value) {
++         code += "#ifdef " + name + "\n#error \"" + name + " should not be defined\"\n#endif\n";
++         continue;
++      }
++      code += "#ifndef " + name + "\n#error \"" + name + " is not defined\"\n#else\n";
++      code += "static_assert(std::string_view(TCLINGEXTRAARGS_STR(" + name + ")) == std::string_view(R\"tcea(" +
++              *value + ")tcea\"), \"" + name + " has the wrong value\");\n#endif\n";
++   }
++   return code;
++}
++
++void WriteFile(const std::string &name, const std::string &content)
++{
++   std::ofstream file(name);
++   file << content;
++}
++
++/// Write the header `<name>.h` with the given code and a class `<name>`, and
++/// generate a dictionary for the class with rootcling.
++int RunRootcling(const std::string &name, const std::string &code, const std::string &args)
++{
++   WriteFile(name + ".h", code + "struct " + name + " {};\n");
++   WriteFile(name + "LinkDef.h", "#pragma link C++ class " + name + "+;\n");
++   const std::string command = std::string("\"") + ROOTCLING_EXECUTABLE + "\" -f G__" + name + ".cxx " + args + " " +
++                               name + ".h " + name + "LinkDef.h";
++   return std::system(command.c_str());
++}
++
++} // namespace
++
++TEST(TClingExtraArgs, Interpreter)
++{
++   bool any = false;
++   auto macros = GetExtraMacros(any);
++   if (!any)
++      GTEST_SKIP() << "ROOT_CLING_EXTRA_ARGS has no -D or -U";
++   EXPECT_TRUE(gInterpreter->Declare(GetCheckCode(macros).c_str()));
++}
++
++TEST(TClingExtraArgs, Rootcling)
++{
++   bool any = false;
++   auto macros = GetExtraMacros(any);
++   if (!any)
++      GTEST_SKIP() << "ROOT_CLING_EXTRA_ARGS has no -D or -U";
++   EXPECT_EQ(RunRootcling("TClingExtraArgsCheck", GetCheckCode(macros), ""), 0);
++}
++
++// The arguments given to rootcling take precedence over ROOT_CLING_EXTRA_ARGS.
++TEST(TClingExtraArgs, RootclingPrecedence)
++{
++   bool any = false;
++   auto macros = GetExtraMacros(any);
++   auto defined = macros.begin();
++   while (defined != macros.end() && !defined->second)
++      ++defined;
++   if (defined == macros.end())
++      GTEST_SKIP() << "ROOT_CLING_EXTRA_ARGS defines no macro";
++   const std::string &name = defined->first;
++   const std::string code = "#ifdef " + name + "\n#error \"-U" + name + " was overridden\"\n#endif\n";
++   EXPECT_EQ(RunRootcling("TClingExtraArgsPrecedence", code, "-U" + name), 0);
++}
+-- 
+2.47.1
+

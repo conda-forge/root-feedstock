@@ -39,9 +39,6 @@ source:
       - if: osx
         then:
           - patches/0004-Avoid-linking-TPython-against-libPython.patch
-          - patches/0007-Disable-libcxx-availability-in-rootcling.patch
-          - patches/0008-Disable-libcxx-availability-in-makepch.patch
-      - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
       - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
       # Backports of changes proposed upstream (each patch names its PR); drop each
       # once it is in a release. 0011 is root-project/root#24470.
@@ -72,6 +69,9 @@ source:
       - patches/0029-core-Restrict-the-symbols-exported-by-libCling-on-ma.patch
       - patches/0030-test-Check-that-the-installed-libCling-exports-no-LL.patch
       - patches/0032-core-Export-only-cling-s-runtime-API-from-libCling.patch
+      # ROOT_CLING_EXTRA_ARGS: arguments baked into rootcling and the interpreter,
+      # which build_root.sh uses on macOS instead of patching three places
+      - patches/0033-core-Add-ROOT_CLING_EXTRA_ARGS-for-arguments-of-root.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
@@ -280,6 +280,7 @@ outputs:
       - files:
           recipe:
             - test.cpp
+            - test_macos_interpreter_flags.C
         script:
           - export CLING_VERBOSE=1
           - root -l -b -q -x
@@ -295,6 +296,8 @@ outputs:
           # from (patch 0023), and no drift warning is expected (patch 0024)
           - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <latch>\\n#include <barrier>\\n#include <print>')\""
           - test -d "${PREFIX}/etc/cling/sysheaders"
+          - if: osx
+            then: "python -c \"import ROOT; assert ROOT.gInterpreter.Declare(open('test_macos_interpreter_flags.C').read()); assert ROOT.test_macos_interpreter_flags('${{ c_stdlib_version }}') == 0\""
           - if: linux
             then:
               - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <sys/socket.h>\\n#include <netinet/in.h>\\n#include <poll.h>')\""
