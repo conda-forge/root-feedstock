@@ -218,6 +218,7 @@ CMAKE_PLATFORM_FLAGS+=("-Dcudnn=OFF")
 
 # Enable other specific features
 CMAKE_PLATFORM_FLAGS+=("-Dasimage=ON")
+CMAKE_PLATFORM_FLAGS+=("-Dcurl=ON")
 CMAKE_PLATFORM_FLAGS+=("-Ddataframe=ON")
 CMAKE_PLATFORM_FLAGS+=("-Ddavix=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dfftw3=ON")
