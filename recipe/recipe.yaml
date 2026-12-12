@@ -51,6 +51,8 @@ source:
       - patches/0017-openui5-Install-only-the-parts-ROOT-uses.patch
       - patches/0018-openui5-Also-remove-unused-bootstraps-and-editor-mod.patch
       - patches/0019-openui5-Test-that-referenced-openui5-modules-exist.patch
+      # root-project/root#24451 (merged): keep Pythia8's headers out of the C++ modules
+      - patches/0020-pythia8-Do-not-expose-Pythia8-headers-in-TPythia8.h.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
