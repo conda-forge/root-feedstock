@@ -126,6 +126,10 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
     CMAKE_PLATFORM_FLAGS+=("-Dfound_urandom=ON")
     # FIXME: This is a hack...
     CMAKE_PLATFORM_FLAGS+=("-Druntime_cxxmodules=OFF")
+    # The rootcling binaries built for the target are swapped for build-machine
+    # ones below, relying on ninja not relinking them. With linker depfiles
+    # ninja always considers libCling out of date and relinks rootcling.
+    CMAKE_PLATFORM_FLAGS+=("-DCMAKE_LINK_DEPENDS_USE_LINKER=OFF")
 
     # Build rootcling_stage1 for the current platform
     cp "${SRC_DIR}/root-source/interpreter/cling/lib/Interpreter/CIFactory.cpp"{,.orig}
@@ -133,6 +137,41 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
     diff "${SRC_DIR}/root-source/interpreter/cling/lib/Interpreter/CIFactory.cpp"{.orig,} || true
 
     declare -a CMAKE_PLATFORM_FLAGS_BUILD
+
+    # The build machine's sysroot, used by everything built for the build machine
+    CONDA_BUILD_SYSROOT_BUILD=$CONDA_BUILD_SYSROOT
+
+    if [[ "${target_platform}" == osx* ]]; then
+        CMAKE_PLATFORM_FLAGS_BUILD+=("-DLLVM_CMAKE_PATH=${Clang_DIR_BUILD}/lib/cmake")
+        clang_version_split=(${clang_version//./ })
+        CMAKE_PLATFORM_FLAGS_BUILD+=("-DCLANG_RESOURCE_DIR_VERSION=${clang_version_split[0]}")
+    elif [[ "${target_platform}" == linux* ]]; then
+        CONDA_BUILD_SYSROOT_BUILD="${BUILD_PREFIX}/${BUILD}/sysroot"
+    else
+        echo "Unsupported cross-compilation target"
+        exit 1
+    fi
+
+    # clad generates sources with its own clad-tblgen, which must run on the
+    # build machine. Build it from clad's standalone utils/clad-tblgen project
+    # against the build machine's LLVM and pass it on (patch 0022).
+    mkdir -p "${SRC_DIR}/clad-native"
+    tar -xzf "${SRC_DIR}/root-downloads/clad-2.5.tar.gz" -C "${SRC_DIR}/clad-native" --strip-components=1
+    # The environment's compiler flags are for the target platform
+    env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS \
+        CONDA_BUILD_SYSROOT="${CONDA_BUILD_SYSROOT_BUILD}" CMAKE_PREFIX_PATH="${BUILD_PREFIX}" \
+        cmake -S "${SRC_DIR}/clad-native/utils/clad-tblgen" -B "${SRC_DIR}/clad-native/build" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$CC_FOR_BUILD" \
+            -DCMAKE_CXX_COMPILER="$CXX_FOR_BUILD" \
+            -DLLVM_DIR="${Clang_DIR_BUILD}/lib/cmake/llvm"
+    env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS \
+        CONDA_BUILD_SYSROOT="${CONDA_BUILD_SYSROOT_BUILD}" \
+        cmake --build "${SRC_DIR}/clad-native/build" -- "-j${CPU_COUNT}"
+    mkdir -p "${SRC_DIR}/native-tools"
+    cp "$(find "${SRC_DIR}/clad-native/build" -type f -name clad-tblgen -perm -u+x | head -n 1)" "${SRC_DIR}/native-tools/"
+    CMAKE_PLATFORM_FLAGS_BUILD+=("-DCLAD_TBLGEN=${SRC_DIR}/native-tools/clad-tblgen")
+    CMAKE_PLATFORM_FLAGS+=("-DCLAD_TBLGEN=${SRC_DIR}/native-tools/clad-tblgen")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-Dminimal=ON")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-Dfail-on-missing=ON")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-DCMAKE_BUILD_TYPE=Release")
@@ -152,19 +191,6 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
     CMAKE_PLATFORM_FLAGS_BUILD+=("-DCMAKE_SHARED_LINKER_FLAGS=$(echo $LDFLAGS | sed s@$PREFIX@$BUILD_PREFIX@g)")
     CMAKE_PLATFORM_FLAGS_BUILD+=("-Druntime_cxxmodules=OFF")
 
-    CONDA_BUILD_SYSROOT_BUILD=$CONDA_BUILD_SYSROOT
-
-    if [[ "${target_platform}" == osx* ]]; then
-        CMAKE_PLATFORM_FLAGS_BUILD+=("-DLLVM_CMAKE_PATH=${Clang_DIR_BUILD}/lib/cmake")
-        clang_version_split=(${clang_version//./ })
-        CMAKE_PLATFORM_FLAGS_BUILD+=("-DCLANG_RESOURCE_DIR_VERSION=${clang_version_split[0]}")
-    elif [[ "${target_platform}" == linux* ]]; then
-        CONDA_BUILD_SYSROOT_BUILD="${BUILD_PREFIX}/${BUILD}/sysroot"
-    else
-        echo "Unsupported cross-compilation target"
-        exit 1
-    fi
-
     if [[ "${target_platform}" == "linux-ppc64le" ]]; then
         mv "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h"{,.orig}
         sed -E 's@(#if defined __powerpc64__)@#define __powerpc64__ 1\n#define _CALL_ELF 2\n\1@' \
@@ -181,6 +207,19 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
                 -DCLING_CXX_PATH="$CXX_FOR_BUILD" \
                 "${CMAKE_PLATFORM_FLAGS_BUILD[@]}" \
                 ${CMAKE_ARGS_BUILD}
+
+    # CppInterOp generates sources with its own cppinterop-tblgen. CMake only
+    # substitutes the path of an executable target in custom commands when not
+    # cross-compiling, and CMAKE_ARGS make every stage a cross-compile, so build
+    # the tool for the build platform first and pass its path to all stages.
+    CONDA_BUILD_SYSROOT="${CONDA_BUILD_SYSROOT_BUILD}"  \
+        cmake --build "${SRC_DIR}/build-rootcling_stage1-xp" --target cppinterop-tblgen -- "-j${CPU_COUNT}"
+    mkdir -p "${SRC_DIR}/native-tools"
+    cp "$(find "${SRC_DIR}/build-rootcling_stage1-xp" -type f -name cppinterop-tblgen -perm -u+x | head -n 1)" "${SRC_DIR}/native-tools/"
+    CMAKE_PLATFORM_FLAGS_BUILD+=("-DCPPINTEROP_TABLEGEN_EXE=${SRC_DIR}/native-tools/cppinterop-tblgen")
+    CMAKE_PLATFORM_FLAGS+=("-DCPPINTEROP_TABLEGEN_EXE=${SRC_DIR}/native-tools/cppinterop-tblgen")
+    CONDA_BUILD_SYSROOT="${CONDA_BUILD_SYSROOT_BUILD}" CMAKE_PREFIX_PATH="${BUILD_PREFIX}" \
+        cmake "${SRC_DIR}/build-rootcling_stage1-xp" "${CMAKE_PLATFORM_FLAGS_BUILD[@]}"
 
     CONDA_BUILD_SYSROOT="${CONDA_BUILD_SYSROOT_BUILD}"  \
         cmake --build "${SRC_DIR}/build-rootcling_stage1-xp" --target rootcling_stage1 -- "-j${CPU_COUNT}"
@@ -330,7 +369,9 @@ if [ "${ROOT_CONDA_RUN_GTESTS-}" = "1" ]; then
     cp -rp "Testing" "${HOME}/feedstock_root/"
 fi
 
-cmake --build . --target install
+# Install without building: in cross builds the target-platform rootcling has
+# been restored above and must not be run, which a rebuild could trigger.
+cmake --install .
 
 # Remove thisroot.*
 rm "${PREFIX}"/bin/thisroot.*
