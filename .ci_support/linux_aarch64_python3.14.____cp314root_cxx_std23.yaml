@@ -1,3 +1,5 @@
+DOCKER_PLATFORM:
+- linux/amd64
 c_compiler:
 - gcc
 c_compiler_version:
@@ -7,7 +9,7 @@ c_stdlib:
 c_stdlib_version:
 - '2.17'
 cfitsio:
-- 4.6.4
+- 4.7.0
 channel_sources:
 - conda-forge
 channel_targets:
@@ -53,7 +55,7 @@ libxml2_devel:
 libxrootd_devel:
 - '6'
 lz4_c:
-- '1.10'
+- '1.11'
 numpy:
 - '2'
 openssl:
@@ -65,7 +67,7 @@ pin_run_as_build:
     min_pin: x.x
     max_pin: x.x
 pythia8:
-- '8.312'
+- '8.318'
 python:
 - 3.14.* *_cp314
 root_cxx_std:
