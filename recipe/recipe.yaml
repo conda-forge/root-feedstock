@@ -72,7 +72,7 @@ outputs:
         - autoconf
         - cmake
         - git
-        - pkg-config
+        - pkgconf
         - sed
         - make
         - ninja
