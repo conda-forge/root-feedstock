@@ -43,7 +43,6 @@ source:
           - patches/0008-Disable-libcxx-availability-in-makepch.patch
       - patches/0010-Disable-libcxx-availability-in-cling-runtime.patch
       - patches/0011-cxxmodules-Use-ROOT-s-libc.modulemap-on-macOS.patch
-      - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
       # Backports of changes proposed upstream (each patch names its PR); drop each
       # once it is in a release. 0011 is root-project/root#24470.
       # root-project/root#24419 (merged): install only the parts of openui5 ROOT uses
