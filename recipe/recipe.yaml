@@ -1,9 +1,9 @@
 context:
   name: root
-  tag_name: 6-40-04
-  build_number: 2
+  tag_name: 6-40-06
+  build_number: 0
   clang_version: 20.1.8
-  clang_patches_version: root_64004
+  clang_patches_version: root_64006
   builtin_clang: false
   run_gtests: false
   # When new Python versions are released numba tends to be slow to support them
@@ -18,7 +18,7 @@ recipe:
 
 source:
   url: https://github.com/root-project/root/archive/refs/tags/v${{ tag_name }}.tar.gz
-  sha256: 02b994fd645dbb7b89f5ab9342278d3c53bf2ed46d50aebd1aecccfa040711c4
+  sha256: a89c9b5c08113e439549cd157d243b4b5b9d6bd7975cc4f3193bebc43d999374
   target_directory: root-source
   patches:
     - patches/0001-disable-cling-sysroot-at-runtime.patch
@@ -28,8 +28,7 @@ source:
         - patches/0003-HACK-Support-overriding-triplet-used-by-cling.patch
     - if: osx
       then:
-        - patches/0004-avoid-linking-TPython-against-libPython.patch
-        - patches/0005-root-x.xx.xx-osx-remove-hardcoded-sysroot.patch
+        - patches/0004-Avoid-linking-TPython-against-libPython.patch
         - patches/0006-Remove-bad-check-on-SDK-for-std_darwin.MacOSX14.2.sd.patch
         - patches/0007-Disable-libcxx-availability-in-rootcling.patch
         - patches/0008-Disable-libcxx-availability-in-makepch.patch
@@ -38,10 +37,10 @@ source:
     - patches/0011-feat-use-ROOT-s-own-libc.modulemap-on-macOS-instead-.patch
     - patches/0012-fix-Set-default-visibility-on-dictionary-targets-for.patch
     - patches/0013-fix-Set-CXX_VISIBILITY_PRESET-hidden-for-ClingUtils.patch
-    - patches/0014-build-Use-correct-CMake-syntax-to-check-for-variable.patch
     - patches/0015-Avoid-try_run-when-cross-compiling.patch
     - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
-    - patches/0017-cmake-Quote-list-valued-cache-variable-in-root-conf.patch
+    # conda-forge/root-feedstock#396
+    - patches/0018-cling-Treat-builtin-headers-as-part-of-system-module.patch
 build:
   number: ${{ build_number }}
   skip:
@@ -74,6 +73,14 @@ outputs:
           - LICENSE
           - README/**
     requirements:
+      # LLVM is linked statically into libCling, nothing in root_base links
+      # libomp, and gtest is only for the optional ROOT_CONDA_RUN_GTESTS build
+      ignore_run_exports:
+        by_name:
+          - libllvm${{ (clang_version | split('.'))[0] }}
+          - llvm-openmp
+          - _openmp_mutex
+          - gtest
       build:
         - ${{ compiler('c') }}
         - ${{ compiler('cxx') }}
@@ -234,6 +241,36 @@ outputs:
           - if: not (osx and arm64) and build_platform == target_platform
             then: "echo '.q' | root -e 'sddsa0'"
 
+    about:
+      # Besides ROOT itself (LGPL-2.1-or-later), root_base contains MathMore
+      # (GPL-2.0-or-later), a few GPL-3.0-or-later tutorials, clad (LGPL-3.0),
+      # civetweb, JSROOT and RenderCore (MIT), d3 (ISC), OpenUI5 and its
+      # third-party components (see openui5-THIRDPARTY.txt), the GNU FreeFont
+      # (GPL-3.0-or-later WITH Font-exception-2.0), TeX Gyre (GUST Font
+      # License), Droid (Apache-2.0), STIX and Liberation fonts and atlases
+      # rendered from them (OFL-1.1), Microsoft's core fonts (under their EULA,
+      # fonts/LICENSE), and LLVM/Clang, statically linked, and clang's resource
+      # headers (Apache-2.0 WITH LLVM-exception).
+      license: LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND BSD-3-Clause AND Unicode-3.0 AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception
+      license_file:
+        - root-source/LICENSE
+        - root-source/LGPL2_1.txt
+        - licenses/GPL-2.0-or-later.txt
+        - licenses/GPL-3.0-or-later.txt
+        - licenses/LGPL-3.0-only.txt
+        - licenses/Font-exception-2.0.txt
+        - root-source/fonts/MANIFEST-TeX-Gyre-Heros.txt
+        - root-source/fonts/LICENSE
+        - licenses/MIT.txt
+        - licenses/ISC.txt
+        - licenses/BSD-3-Clause.txt
+        - licenses/Unicode-3.0.txt
+        - licenses/OFL-1.1.txt
+        - licenses/Apache-2.0.txt
+        - licenses/LLVM-exception.txt
+        - openui5-LICENSE.txt
+        - openui5-THIRDPARTY.txt
+
   - package:
       name: root
     requirements:
@@ -260,6 +297,10 @@ outputs:
             - test_pyroot.py
             - test_roofit_multiprocess.py
         script:
+          # This environment activates the compiler, which on macOS selects a
+          # newer SDK than the build's: clang's builtin headers must still
+          # resolve (conda-forge/root-feedstock#396)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.Declare('#include <stdint.h>\\n#include <stdarg.h>')\""
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
           - if: python < unsupported_numba_pyversion
@@ -292,8 +333,10 @@ outputs:
           - exit 0
 
 about:
-  license: LGPL-2.1-only
-  license_file: root-source/LICENSE
+  license: LGPL-2.1-or-later
+  license_file:
+    - root-source/LICENSE
+    - root-source/LGPL2_1.txt
   summary: |
     ROOT is a unified software package for the storage, processing, and analysis of scientific data: from its
     acquisition to the final visualization in form of highly customizable, publication-ready plots. It is reliable,

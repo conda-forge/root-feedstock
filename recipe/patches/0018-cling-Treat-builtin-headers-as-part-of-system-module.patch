@@ -1,0 +1,39 @@
+From cf91684de451203f0b6f1cdd81af536712f1009b Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Tue, 1 Dec 2026 14:55:43 +0100
+Subject: [PATCH] cling: Treat builtin headers as part of system modules on
+ macOS
+
+ROOT's libc.modulemap lists clang's builtin headers such as stdarg.h,
+which only resolve with -fbuiltin-headers-in-system-modules. The clang
+driver enables it only for SDKs older than macOS 15, so with a newer SDK
+any module built at run time that includes <stdint.h> fails with
+"header 'stdarg.h' not found" (conda-forge/root-feedstock#396).
+---
+ interpreter/cling/lib/Interpreter/CIFactory.cpp | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
+index 5e1ece96..af12c885 100644
+--- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
++++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
+@@ -1475,6 +1475,16 @@ namespace {
+       // a lot of work as it needs fixing rootcling. See RE-0003.
+       argvCompile.push_back("-Xclang");
+       argvCompile.push_back("-fno-validate-pch");
++#ifdef __APPLE__
++      // ROOT's libc.modulemap lists clang's builtin headers, like stdarg.h, in
++      // the libc module, which only resolves if builtin headers belong to the
++      // system modules. The driver turns that on only for SDKs older than
++      // macOS 15, so without this the modules built with an older SDK are
++      // used in another mode with a newer one, and building any module that
++      // includes <stdint.h> then fails with "header 'stdarg.h' not found".
++      argvCompile.push_back("-Xclang");
++      argvCompile.push_back("-fbuiltin-headers-in-system-modules");
++#endif
+     }
+ 
+     if (!COpts.Language) {
+-- 
+2.47.1
+

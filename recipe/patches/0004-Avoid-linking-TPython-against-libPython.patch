@@ -8,7 +8,7 @@ Subject: [PATCH] Avoid linking TPython against libPython
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/bindings/tpython/CMakeLists.txt b/bindings/tpython/CMakeLists.txt
-index cfb9f4e65e..fddb8c09fa 100644
+index b724647a..083fc4aa 100644
 --- a/bindings/tpython/CMakeLists.txt
 +++ b/bindings/tpython/CMakeLists.txt
 @@ -27,7 +27,7 @@ ROOT_STANDARD_LIBRARY_PACKAGE(ROOTTPython
@@ -19,7 +19,7 @@ index cfb9f4e65e..fddb8c09fa 100644
 +    Python3::Module
  )
  
- # Disables warnings originating from deprecated register keyword in Python
+ # Use what is in the limited API since Python 3.10, if we build with a lower
 -- 
 2.45.0
 

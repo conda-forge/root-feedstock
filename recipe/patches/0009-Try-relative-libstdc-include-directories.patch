@@ -23,10 +23,10 @@ are enough.
  1 file changed, 53 insertions(+)
 
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index d9cedd5ed19..b411a472a38 100644
+index a4a7f3ad..f7f9bbeb 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-@@ -178,6 +178,46 @@ namespace {
+@@ -195,6 +195,46 @@ namespace {
  
      return true;
    }
@@ -73,7 +73,7 @@ index d9cedd5ed19..b411a472a38 100644
  
  #endif
  
-@@ -307,6 +347,18 @@ namespace {
+@@ -324,6 +364,18 @@ namespace {
          }
    #endif // _LIBCPP_VERSION
  
