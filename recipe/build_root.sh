@@ -89,6 +89,8 @@ CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_openui5=ON")
 # conda-forge has neither. Their archives, and those of openui5, RenderCore,
 # and clad, are recipe sources, so nothing is downloaded during the build.
 CMAKE_PLATFORM_FLAGS+=("-DROOT_DOWNLOAD_DIR=${SRC_DIR}/root-downloads")
+# Fail instead of downloading anything not provided as a recipe source (patch 0035)
+CMAKE_PLATFORM_FLAGS+=("-Dforbid_downloads=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_civetweb=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_jsroot=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_pcre=OFF")
