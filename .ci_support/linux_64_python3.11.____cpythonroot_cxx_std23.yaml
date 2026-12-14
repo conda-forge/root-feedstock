@@ -55,7 +55,7 @@ libxml2_devel:
 libxrootd_devel:
 - '6'
 lz4_c:
-- '1.10'
+- '1.11'
 numpy:
 - '2'
 openssl:
@@ -90,4 +90,4 @@ zip_keys:
 zlib:
 - '1'
 zstd:
-- '1.5'
+- '1.6'
