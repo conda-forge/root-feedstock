@@ -159,7 +159,7 @@ if [[ "${target_platform}" != "${build_platform}" ]]; then
 
     # clad generates sources with its own clad-tblgen, which must run on the
     # build machine. Build it from clad's standalone utils/clad-tblgen project
-    # against the build machine's LLVM and pass it on (patch 0008).
+    # against the build machine's LLVM and pass it on as CLAD_TBLGEN.
     mkdir -p "${SRC_DIR}/clad-native"
     tar -xzf "${SRC_DIR}/root-downloads/clad-2.5.tar.gz" -C "${SRC_DIR}/clad-native" --strip-components=1
     # The environment's compiler flags are for the target platform

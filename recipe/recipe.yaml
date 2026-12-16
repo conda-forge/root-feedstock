@@ -46,8 +46,6 @@ source:
       - patches/0004-openui5-Install-only-the-parts-ROOT-uses.patch
       - patches/0005-openui5-Also-remove-unused-bootstraps-and-editor-mod.patch
       - patches/0006-openui5-Test-that-referenced-openui5-modules-exist.patch
-      # root-project/root#24432 (merged): let clad use a native clad-tblgen when cross-compiling
-      - patches/0008-clad-Pass-CLAD_TBLGEN-through-when-cross-compiling.patch
       # root-project/root#24471: bundle the C/C++ standard library headers the
       # modules are built from, and warn when the system headers found at
       # runtime differ from them; 0011 (a follow-up, not yet a PR) also bundles
