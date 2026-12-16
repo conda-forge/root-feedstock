@@ -185,10 +185,10 @@ jobs:
         vm_image: macOS-15-arm64
         CONFIG_SHORT: osx_arm64_python3.14.____cp314root_cxx_std23
   timeoutInMinutes: 360
-  variables: {}
+  variables:
+  - group: anaconda-org
 
   steps:
-  # TODO: Fast finish on azure pipelines?
   - script: |
       .scripts/free_disk_space.sh "$(free_disk_space)"
     env:
