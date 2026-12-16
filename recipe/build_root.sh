@@ -46,7 +46,7 @@ if [[ "${target_platform}" == osx* ]]; then
     CXXFLAGS="${CXXFLAGS} -D_LIBCPP_DISABLE_AVAILABILITY"
     # The interpreter must see the same: conda-forge's libc++ is newer than the
     # deployment target, and without it cling would target the macOS version
-    # LLVM was built for (patch 0018)
+    # LLVM was built for (patch 0016)
     CLING_EXTRA_ARGS="-D_LIBCPP_DISABLE_AVAILABILITY;-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}"
 fi
 
@@ -96,7 +96,7 @@ CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_openui5=ON")
 # conda-forge has neither. Their archives, and those of openui5, RenderCore,
 # and clad, are recipe sources, so nothing is downloaded during the build.
 CMAKE_PLATFORM_FLAGS+=("-DROOT_DOWNLOAD_DIR=${SRC_DIR}/root-downloads")
-# Fail instead of downloading anything not provided as a recipe source (patch 0020)
+# Fail instead of downloading anything not provided as a recipe source (patch 0018)
 CMAKE_PLATFORM_FLAGS+=("-Dforbid_downloads=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_civetweb=ON")
 CMAKE_PLATFORM_FLAGS+=("-Dbuiltin_jsroot=ON")
@@ -390,7 +390,7 @@ cmake --install .
 
 if [[ "${target_platform}" == "linux-ppc64le" ]]; then
     # Undo the wordsize.h hack above, also in the bundled copy of the sysroot's
-    # headers (patch 0009). C++ modules are off in cross builds, so no module
+    # headers (patch 0007). C++ modules are off in cross builds, so no module
     # records the hacked version.
     mv "${CONDA_BUILD_SYSROOT}/usr/include/bits/wordsize.h"{.orig,}
     bundled_wordsize="$(find "${PREFIX}/etc/cling/sysheaders" -path '*/usr/include/bits/wordsize.h')"
