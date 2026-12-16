@@ -29,10 +29,10 @@ Upstream: https://github.com/root-project/root/pull/24493 (merged, after this ve
  cmake/modules/SetupAdaptiveCpp.cmake          |  14 +-
  .../cling/tools/plugins/clad/CMakeLists.txt   |   2 +
  roofit/hs3/test/CMakeLists.txt                |  17 ++-
- 6 files changed, 158 insertions(+), 20 deletions(-)
+ 6 files changed, 157 insertions(+), 21 deletions(-)
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 7089bd50b3..58f9ba307c 100644
+index 7089bd50..58f9ba30 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -735,6 +735,9 @@ if(testing)
@@ -66,7 +66,7 @@ index 7089bd50b3..58f9ba307c 100644
  
  cmake_host_system_information(RESULT PROCESSOR QUERY PROCESSOR_DESCRIPTION)
 diff --git a/cmake/modules/RootBuildOptions.cmake b/cmake/modules/RootBuildOptions.cmake
-index c467aec83e..d69e90faab 100644
+index c467aec8..d69e90fa 100644
 --- a/cmake/modules/RootBuildOptions.cmake
 +++ b/cmake/modules/RootBuildOptions.cmake
 @@ -192,12 +192,13 @@ ROOT_BUILD_OPTION(xrootd ON "Enable support for XRootD file server and client")
@@ -96,7 +96,7 @@ index c467aec83e..d69e90faab 100644
      "Directory the source archives of the builtin_* packages are downloaded to; archives already present are used as they are without downloading")
  if(NOT ROOT_DOWNLOAD_DIR)
 diff --git a/cmake/modules/SearchInstalledSoftware.cmake b/cmake/modules/SearchInstalledSoftware.cmake
-index 8adbb1a286..dced420a70 100644
+index 8adbb1a2..dced420a 100644
 --- a/cmake/modules/SearchInstalledSoftware.cmake
 +++ b/cmake/modules/SearchInstalledSoftware.cmake
 @@ -30,7 +30,11 @@ macro(ROOT_CHECK_CONNECTION option)
@@ -236,7 +236,7 @@ index 8adbb1a286..dced420a70 100644
  # macro ROOT_CHECK_CONNECTION_AND_DISABLE_OPTION(option_name)
  # Check internet connection. If no connection, either disable the option or
 diff --git a/cmake/modules/SetupAdaptiveCpp.cmake b/cmake/modules/SetupAdaptiveCpp.cmake
-index e05eede5b9..1f9ec06c53 100644
+index e05eede5..1f9ec06c 100644
 --- a/cmake/modules/SetupAdaptiveCpp.cmake
 +++ b/cmake/modules/SetupAdaptiveCpp.cmake
 @@ -3,10 +3,20 @@ message(STATUS "Building AdaptiveCpp for SYCL support.")
@@ -263,7 +263,7 @@ index e05eede5b9..1f9ec06c53 100644
    if(NOT AdaptiveCpp_POPULATED)
      FetchContent_Populate(AdaptiveCpp)
 diff --git a/interpreter/cling/tools/plugins/clad/CMakeLists.txt b/interpreter/cling/tools/plugins/clad/CMakeLists.txt
-index 4ac48e8439..59b5b3031a 100644
+index 4ac48e84..59b5b303 100644
 --- a/interpreter/cling/tools/plugins/clad/CMakeLists.txt
 +++ b/interpreter/cling/tools/plugins/clad/CMakeLists.txt
 @@ -114,6 +114,8 @@ elseif(CLAD_GIT_TAG)
@@ -276,14 +276,14 @@ index 4ac48e8439..59b5b3031a 100644
    # The CERN mirror of the GitHub release archive, then GitHub itself, as for
    # the other builtins.
 diff --git a/roofit/hs3/test/CMakeLists.txt b/roofit/hs3/test/CMakeLists.txt
-index 9e43a3ccd8..b092548df6 100644
+index 2497c890..6a270e57 100644
 --- a/roofit/hs3/test/CMakeLists.txt
 +++ b/roofit/hs3/test/CMakeLists.txt
-@@ -3,10 +3,23 @@ ROOT_ADD_GTEST(testHS3AuxiliaryMeasurements testHS3AuxiliaryMeasurements.cxx LIB
- 
+@@ -4,11 +4,22 @@ ROOT_ADD_GTEST(testHS3AuxiliaryMeasurements testHS3AuxiliaryMeasurements.cxx LIB
  if(test_roofit_hs3testsuite)
      include(FetchContent)
-+    # Download a tarball instead of cloning: GitHub sometimes answers anonymous
+     # Download a tarball instead of cloning: GitHub sometimes answers anonymous
+-    # git clones with 401, which breaks the configure step.
 +    # git clones with 401, which breaks the configure step. It is kept in
 +    # ROOT_DOWNLOAD_DIR like the builtins' archives.
 +    set(_hs3_commit b2e5f19023025d03b7d2239154a02e69f43a1374)
@@ -296,15 +296,12 @@ index 9e43a3ccd8..b092548df6 100644
 +    endif()
      FetchContent_Declare(
          hs3testsuite
--        GIT_REPOSITORY https://github.com/hep-statistics-serialization-standard/HS3TestSuite.git
--        GIT_TAG b2e5f19023025d03b7d2239154a02e69f43a1374
+-        URL https://github.com/hep-statistics-serialization-standard/HS3TestSuite/archive/b2e5f19023025d03b7d2239154a02e69f43a1374.tar.gz
+-        URL_HASH SHA256=913ac4a1aad1ad5975f545887e4842a2b11709e8b7cf8b1b71d57158fdf9cf7b
 +        URL ${_hs3_url}
 +        URL_HASH ${_hs3_hash}
 +        DOWNLOAD_DIR ${ROOT_DOWNLOAD_DIR}
 +        DOWNLOAD_NAME ${_hs3_archive}
      )
-     # suppress git interactive prompt so fetch fails fast if the repo is gone or unreachable
-     set(ENV{GIT_TERMINAL_PROMPT} "0")
--- 
-2.47.1
-
+     FetchContent_MakeAvailable(hs3testsuite)
+     ROOT_ADD_PYUNITTEST(hs3-suite test_hs3_suite.py 
