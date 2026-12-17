@@ -1,8 +1,8 @@
 diff --git a/core/metacling/src/TCling.cxx b/core/metacling/src/TCling.cxx
-index cfa581781a..045f04f23e 100644
+index d4ff40c5..a29b3ac6 100644
 --- a/core/metacling/src/TCling.cxx
 +++ b/core/metacling/src/TCling.cxx
-@@ -1423,6 +1423,10 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
+@@ -1428,6 +1428,10 @@ TCling::TCling(const char *name, const char *title, const char* const argv[], vo
        clingArgsStorage.push_back("-Wno-undefined-inline");
        clingArgsStorage.push_back("-fsigned-char");
        clingArgsStorage.push_back("-fsized-deallocation");

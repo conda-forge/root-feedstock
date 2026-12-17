@@ -28,10 +28,10 @@ Fixes: conda-forge/root-feedstock#372
  1 file changed, 17 insertions(+)
 
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index 146167846cf25..eb59cd315355d 100644
+index 3299fa51..5e1ece96 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-@@ -1428,6 +1428,23 @@ namespace {
+@@ -1532,6 +1532,23 @@ namespace {
  #endif
      // Add host specific includes, -resource-dir if necessary, and -isysroot
      std::string ClingBin = GetExecutablePath(argv[0]);

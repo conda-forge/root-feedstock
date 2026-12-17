@@ -20,9 +20,10 @@ flags.
  1 file changed, 5 insertions(+)
 
 diff --git a/cmake/modules/RootMacros.cmake b/cmake/modules/RootMacros.cmake
+index f48676f7..04f4620f 100644
 --- a/cmake/modules/RootMacros.cmake
 +++ b/cmake/modules/RootMacros.cmake
-@@ -734,6 +734,11 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
+@@ -775,6 +775,11 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
      #   target_link_libraries(G__MODULE PRIVATE dependency)
      set_property(TARGET ${dictionary} APPEND PROPERTY
        INTERFACE_SYSTEM_INCLUDE_DIRECTORIES $<TARGET_PROPERTY:${ARG_MODULE},INTERFACE_SYSTEM_INCLUDE_DIRECTORIES>)

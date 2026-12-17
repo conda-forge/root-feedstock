@@ -8,10 +8,10 @@ Subject: [PATCH] Set LLVM_REQUIRES_EH for Cling
  1 file changed, 2 insertions(+)
 
 diff --git a/interpreter/CMakeLists.txt b/interpreter/CMakeLists.txt
-index 39dc895cce..71ca52ee5c 100644
+index 9c714dd7..27d22882 100644
 --- a/interpreter/CMakeLists.txt
 +++ b/interpreter/CMakeLists.txt
-@@ -323,6 +323,8 @@ else()
+@@ -328,6 +328,8 @@ else()
      "Set to ON to force using an old, unsupported host toolchain." OFF)
    option(CLANG_ENABLE_BOOTSTRAP "Generate the clang bootstrap target" OFF)
  

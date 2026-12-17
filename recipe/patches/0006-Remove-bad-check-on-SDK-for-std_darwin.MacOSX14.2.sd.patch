@@ -9,10 +9,10 @@ Subject: [PATCH] Remove bad check on SDK for
  1 file changed, 8 deletions(-)
 
 diff --git a/interpreter/cling/lib/Interpreter/CIFactory.cpp b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-index d9cedd5ed1..bd2c3dc4a5 100644
+index a4a7f3ad..f61db804 100644
 --- a/interpreter/cling/lib/Interpreter/CIFactory.cpp
 +++ b/interpreter/cling/lib/Interpreter/CIFactory.cpp
-@@ -703,18 +703,10 @@ namespace {
+@@ -772,18 +772,10 @@ namespace {
                              /*AllowModulemapOverride=*/ false);
  #elif __APPLE__
      if (Triple.isMacOSX()) {

@@ -1,6 +1,13 @@
 #!/bin/bash
 set -x
 
+# ROOT compiles its Python files a second time with "python -O -m py_compile".
+# That imports standard library modules with -O, and Python then writes their
+# optimised bytecode (.opt-1.pyc) into $PREFIX, where it would be packaged with
+# ROOT although it belongs to Python. This stops those writes; py_compile still
+# writes ROOT's own bytecode.
+export PYTHONDONTWRITEBYTECODE=1
+
 if [[ "${target_platform}" == "linux-"* ]]; then
   # Conda's binary relocation can result in string changing which can result in errors like
   #   > $ root.exe -l -b -q -x root-feedstock/recipe/test.cpp++
@@ -376,3 +383,7 @@ mkdir -p "${PREFIX}/etc/conda/deactivate.d"
 cp "${RECIPE_DIR}/deactivate.sh" "${PREFIX}/etc/conda/deactivate.d/deactivate-root.sh"
 cp "${RECIPE_DIR}/deactivate.csh" "${PREFIX}/etc/conda/deactivate.d/deactivate-root.csh"
 cp "${RECIPE_DIR}/deactivate.fish" "${PREFIX}/etc/conda/deactivate.d/deactivate-root.fish"
+
+# OpenUI5's licence and its third-party notices, for root_base's license_file
+cp "${PREFIX}/ui5/distribution/LICENSE.txt" "${SRC_DIR}/openui5-LICENSE.txt"
+cp "${PREFIX}/ui5/distribution/THIRDPARTY.txt" "${SRC_DIR}/openui5-THIRDPARTY.txt"

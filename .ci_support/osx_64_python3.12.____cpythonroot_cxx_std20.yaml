@@ -53,7 +53,7 @@ libxml2_devel:
 libxrootd_devel:
 - '6'
 lz4_c:
-- '1.10'
+- '1.11'
 macos_machine:
 - x86_64-apple-darwin13.4.0
 numpy:
@@ -67,7 +67,7 @@ pin_run_as_build:
     min_pin: x.x
     max_pin: x.x
 pythia8:
-- '8.312'
+- '8.318'
 python:
 - 3.12.* *_cpython
 root_cxx_std:
