@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Thu, 17 Dec 2026 09:04:37 +0100
+Subject: [PATCH] [RF] Compile RooFitCore's dictionary without
+ -fvisibility-inlines-hidden
+
+RooCollectionProxy<RooArgList> and <RooArgSet> are declared extern and
+instantiated explicitly in RooAbsProxy.cxx (root-project/root#24514),
+but RooFitCore's dictionary can't see the extern declarations and
+instantiates them implicitly. With -fvisibility-inlines-hidden, the
+inline members of those implicit copies are hidden, and the linker then
+hides them in the explicit instantiation too, so that libraries using
+them fail to link, e.g.
+
+  libRooFitHS3.so: undefined reference to
+  RooCollectionProxy<RooArgList>::~RooCollectionProxy()
+
+Compile the dictionary without -fvisibility-inlines-hidden.
+---
+ roofit/roofitcore/CMakeLists.txt | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/roofit/roofitcore/CMakeLists.txt b/roofit/roofitcore/CMakeLists.txt
+index 4e2fe10f..9c311b91 100644
+--- a/roofit/roofitcore/CMakeLists.txt
++++ b/roofit/roofitcore/CMakeLists.txt
+@@ -576,4 +576,14 @@ if(NOT CMAKE_VERSION VERSION_LESS "3.23.0")
+   )
+ endif()
+ 
++# RooFitCore's dictionary instantiates RooListProxy and RooSetProxy implicitly,
++# because it can't see their extern template declarations. With
++# -fvisibility-inlines-hidden, the inline members of those copies would be
++# hidden, and the linker would then hide them in the explicit instantiation in
++# RooAbsProxy.cxx too, so that other libraries could not link against them.
++if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
++  set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/G__RooFitCore.cxx
++                              PROPERTIES COMPILE_OPTIONS -fno-visibility-inlines-hidden)
++endif()
++
+ ROOT_ADD_TEST_SUBDIRECTORY(test)

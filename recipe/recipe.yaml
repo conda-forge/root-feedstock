@@ -74,6 +74,11 @@ source:
       - patches/0017-cmake-collect-external-projects-and-print-their-URLs.patch
       - patches/0018-cmake-Add-the-forbid-downloads-option.patch
       - patches/0019-cmake-Check-ADAPTIVE-CPP-SOURCE-DIR-before-the-conne.patch
+      # Compile RooFitCore's dictionary without -fvisibility-inlines-hidden:
+      # since root-project/root#24514 (in 6.42.02), it would otherwise hide the
+      # inline members of RooListProxy and RooSetProxy in libRooFitCore, and
+      # libRooFitHS3 fails to link
+      - patches/0020-RF-Compile-RooFitCore-s-dictionary-without-fvisibili.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
