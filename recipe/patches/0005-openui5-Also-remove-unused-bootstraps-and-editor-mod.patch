@@ -1,0 +1,87 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Chris Burr <christopher.burr@cern.ch>
+Date: Sun, 29 Nov 2026 20:18:36 +0100
+Subject: [PATCH] [openui5] Also remove unused bootstraps and editor modes
+
+The trimmed runtime still contains files that ROOT never loads: the
+bootstrap variants other than sap-ui-core.js (about 20 MB for the
+sap.ui.integration ones alone), the test frameworks, pseudo-locale
+texts, and almost 200 language modes, 48 themes, and many extensions
+of the ACE editor that RBrowser does not use. Removing them leaves
+about 87 MB instead of 120 MB.
+
+This is kept as a separate step because, unlike the libraries, these
+lists cannot be derived from the runtime: the ACE modes have to follow
+the setType() calls in ui5/browser/controller/Browser.controller.js.
+
+(cherry picked from commit a7a5de2a5e47177e938e0758ef57edcbb516beb5)
+
+Upstream: https://github.com/root-project/root/pull/24419 (merged)
+---
+ builtins/openui5/TrimOpenUI5.cmake | 50 ++++++++++++++++++++++++++++++
+ 1 file changed, 50 insertions(+)
+
+diff --git a/builtins/openui5/TrimOpenUI5.cmake b/builtins/openui5/TrimOpenUI5.cmake
+index 0af9654810..d67e4e3cc0 100644
+--- a/builtins/openui5/TrimOpenUI5.cmake
++++ b/builtins/openui5/TrimOpenUI5.cmake
+@@ -113,6 +113,56 @@ foreach(f IN LISTS files)
+   endif()
+ endforeach()
+ 
++# Remove the bootstrap variants other than sap-ui-core.js, which is the one
++# JSROOT loads, and the test frameworks
++file(GLOB bootstraps "${resources}/sap-ui-*.js")
++foreach(f IN LISTS bootstraps)
++  get_filename_component(name "${f}" NAME)
++  if(NOT name STREQUAL "sap-ui-core.js")
++    file(REMOVE "${f}")
++  endif()
++endforeach()
++file(REMOVE_RECURSE "${resources}/sap/ui/test" "${resources}/sap/ui/qunit")
++file(GLOB_RECURSE pseudo_locales "${resources}/messagebundle_en_US_sap*.properties")
++file(REMOVE ${pseudo_locales})
++
++# Keep only the ACE editor modes that RBrowser uses (see setType() calls in
++# ui5/browser/controller/Browser.controller.js), the themes that
++# sap.ui.codeeditor uses, and the extensions for completion and search
++set(ace "${resources}/sap/ui/codeeditor/js/ace")
++set(ace_modes c_cpp css fortran html javascript json latex markdown plain_text python sh xml)
++set(ace_workers base css html javascript json xml)
++set(ace_extensions language_tools beautify searchbox)
++file(GLOB ace_files "${ace}/*.js" "${ace}/snippets/*.js")
++foreach(f IN LISTS ace_files)
++  get_filename_component(name "${f}" NAME_WE)
++  get_filename_component(dir "${f}" DIRECTORY)
++  if(dir STREQUAL "${ace}/snippets")
++    set(keep FALSE)
++    if(name IN_LIST ace_modes)
++      set(keep TRUE)
++    endif()
++  elseif(name STREQUAL "ace")
++    set(keep TRUE)
++  elseif(name MATCHES "^(mode|worker|ext|theme)-(.+)$")
++    set(kind "${CMAKE_MATCH_1}")
++    set(what "${CMAKE_MATCH_2}")
++    set(keep FALSE)
++    if((kind STREQUAL "mode" AND what IN_LIST ace_modes)
++       OR (kind STREQUAL "worker" AND what IN_LIST ace_workers)
++       OR (kind STREQUAL "ext" AND what IN_LIST ace_extensions)
++       OR (kind STREQUAL "theme" AND what MATCHES "^tomorrow"))
++      set(keep TRUE)
++    endif()
++  else()
++    # keybinding-*.js and anything else at the top level of ace/
++    set(keep FALSE)
++  endif()
++  if(NOT keep)
++    file(REMOVE "${f}")
++  endif()
++endforeach()
++
+ # Remove the directories left empty, deepest first
+ file(GLOB_RECURSE entries LIST_DIRECTORIES TRUE "${resources}/*")
+ set(dirs)
+-- 
+2.47.1
+
