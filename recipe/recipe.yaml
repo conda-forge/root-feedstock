@@ -1,7 +1,7 @@
 context:
   name: root
   tag_name: 6-40-06
-  build_number: 0
+  build_number: 1
   clang_version: 20.1.8
   clang_patches_version: root_64006
   builtin_clang: false
@@ -41,6 +41,8 @@ source:
     - patches/0016-cling-Anchor-the-interpreter-s-clang-driver-on-ROOTS.patch
     # conda-forge/root-feedstock#396
     - patches/0018-cling-Treat-builtin-headers-as-part-of-system-module.patch
+    # root-project/root#23618, backport pending in root-project/root#24655
+    - patches/0019-cmake-Only-add-the-Core-dependency-to-dictionaries-w.patch
 build:
   number: ${{ build_number }}
   skip:
