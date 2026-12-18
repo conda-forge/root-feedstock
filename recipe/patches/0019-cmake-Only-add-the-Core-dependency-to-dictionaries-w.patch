@@ -1,0 +1,46 @@
+From f3651385ea77d5d3f0be2a4117b6c185c949b616 Mon Sep 17 00:00:00 2001
+From: Juan Miguel Carceller <22276694+jmcarcell@users.noreply.github.com>
+Date: Wed, 7 Oct 2026 17:18:15 +0200
+Subject: [PATCH] [cmake] Only add the Core dependency to dictionaries when
+ Core is a target (#23618)
+
+* [cmake] Only add the Core dependency to dictionaries when Core is a target
+
+* Add always the Core or ROOT::Core dependency
+
+Co-authored-by: Philippe Canal <pcanal@fnal.gov>
+
+* [cmake] Check ROOT::Core before Core
+
+Prefer the namespaced Core target when both target names are available.
+
+Assisted-by: pi:gpt-6.1-sol
+
+---------
+
+Co-authored-by: Juan Miguel Carceller <jmcarcell@users.noreply.github.com>
+Co-authored-by: Philippe Canal <pcanal@fnal.gov>
+---
+ cmake/modules/RootMacros.cmake | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/cmake/modules/RootMacros.cmake b/cmake/modules/RootMacros.cmake
+index 478c73627ae31..d3919aa27dd81 100644
+--- a/cmake/modules/RootMacros.cmake
++++ b/cmake/modules/RootMacros.cmake
+@@ -631,8 +631,14 @@ function(ROOT_GENERATE_DICTIONARY dictionary)
+ 
+   #---Get the library and module dependencies-----------------
+   # Every dictionary implicitly depends on Core's pcm, except the one for Core itself.
++  # Only when building ROOT itself: downstream projects have no plain 'Core' target
++  # (only ROOT::Core), and a bare 'Core' in DEPENDS would be treated as a file.
+   if(ARG_MODULE AND NOT ARG_MODULE STREQUAL "Core")
+-    list(INSERT ARG_DEPENDENCIES 0 Core)
++    if(TARGET ROOT::Core)
++      list(INSERT ARG_DEPENDENCIES 0 ROOT::Core)
++    elseif(TARGET Core)
++      list(INSERT ARG_DEPENDENCIES 0 Core)
++    endif()
+     list(REMOVE_DUPLICATES ARG_DEPENDENCIES)
+   endif()
+   foreach(dep ${ARG_DEPENDENCIES})
