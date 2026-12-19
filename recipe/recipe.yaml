@@ -1,7 +1,7 @@
 context:
   name: root
   tag_name: 6-40-06
-  build_number: 2
+  build_number: 3
   clang_version: 20.1.8
   clang_patches_version: root_64006
   builtin_clang: false
@@ -253,7 +253,8 @@ outputs:
       # rendered from them (OFL-1.1), Microsoft's core fonts (under their EULA,
       # fonts/LICENSE), and LLVM/Clang, statically linked, and clang's resource
       # headers (Apache-2.0 WITH LLVM-exception).
-      license: LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND BSD-3-Clause AND Unicode-3.0 AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH LLVM-exception
+      license: LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-3.0-only AND MIT AND ISC AND BSD-3-Clause AND Unicode-3.0 AND GPL-3.0-or-later WITH Font-exception-2.0 AND LicenseRef-GUST-Font-License AND LicenseRef-Microsoft-Core-Fonts-EULA AND Apache-2.0 AND OFL-1.1 AND Apache-2.0 WITH 
+        LLVM-exception
       license_file:
         - root-source/LICENSE
         - root-source/LGPL2_1.txt
