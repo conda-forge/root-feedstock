@@ -74,11 +74,11 @@ source:
       - patches/0017-cmake-collect-external-projects-and-print-their-URLs.patch
       - patches/0018-cmake-Add-the-forbid-downloads-option.patch
       - patches/0019-cmake-Check-ADAPTIVE-CPP-SOURCE-DIR-before-the-conne.patch
-      # Compile RooFitCore's dictionary without -fvisibility-inlines-hidden:
-      # since root-project/root#24514 (in 6.42.02), it would otherwise hide the
-      # inline members of RooListProxy and RooSetProxy in libRooFitCore, and
-      # libRooFitHS3 fails to link
-      - patches/0020-RF-Compile-RooFitCore-s-dictionary-without-fvisibili.patch
+      # Since root-project/root#24514 (in 6.42.02), -fvisibility-inlines-hidden
+      # hides the inline members of RooListProxy and RooSetProxy in
+      # libRooFitCore, and libRooFitHS3 fails to link (root-project/root#24720).
+      # Backport of root-project/root#24748.
+      - patches/0020-RF-Don-t-instantiate-RooListProxy-and-RooSetProxy-in.patch
   # Archives of the builtins ROOT would otherwise download during the build;
   # build_root.sh points ROOT_DOWNLOAD_DIR at them. The file names and hashes
   # must match root-source/builtins/*/CMakeLists.txt and, for clad,
@@ -409,6 +409,8 @@ outputs:
           - "root -l -b -q -x -e '0' > startup.log 2>&1; cat startup.log; if grep -q 'were built from differ from the ones found' startup.log; then exit 1; fi"
           - python test_pyroot.py
           - python test_roofit_multiprocess.py
+          # libRooFitCore exports the proxies' inline members (patch 0020)
+          - "python -c \"import ROOT; assert ROOT.gInterpreter.ProcessLine('RooListProxy{}.IsA() == RooListProxy::Class() && RooSetProxy{}.IsA() == RooSetProxy::Class();')\""
           - if: python < unsupported_numba_pyversion
             then: python ${PREFIX}/share/doc/root/tutorials/analysis/dataframe/df038_NumbaDeclare.py
           - root -l -b -q -x test.cpp

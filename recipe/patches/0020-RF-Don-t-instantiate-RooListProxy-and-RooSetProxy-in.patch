@@ -1,0 +1,133 @@
+From 6bd998552e96baf9d697ee40c6f18c9ffcfcaae8 Mon Sep 17 00:00:00 2001
+From: Jonas Rembser <jonas.rembser@cern.ch>
+Date: Sat, 19 Dec 2026 12:29:54 +0000
+Subject: [PATCH] [RF] Don't instantiate RooListProxy and RooSetProxy in
+ dictionaries
+
+With -fvisibility-inlines-hidden, libRooFitCore did not export the
+inline members of RooListProxy and RooSetProxy, like the destructors and
+IsA(). Libraries using them could fail to link, and the interpreter
+could not resolve them.
+
+The dictionaries skipped the extern template declarations and
+instantiated the proxies implicitly. With that flag, the inline members
+of an implicit instantiation are hidden, and since the linker gives a
+symbol the most restrictive visibility of its copies, the ones from the
+explicit instantiation in RooAbsProxy.cxx ended up hidden as well.
+
+Declare the ClassDef members that the dictionary specializes before the
+extern template declarations, which makes these valid in dictionaries
+too. Both are now in RooCollectionProxy.h, so that no translation unit
+can instantiate a proxy without them.
+
+The new test can only fail in a build with that flag.
+
+Closes #24720.
+
+Assisted-by: claude-code:claude-fable-5-2
+---
+ roofit/roofitcore/inc/RooCollectionProxy.h    | 37 ++++++++++++++++---
+ roofit/roofitcore/inc/RooListProxy.h          |  5 ---
+ .../test/testRooCollectionProxy.cxx           | 12 ++++++
+ 3 files changed, 44 insertions(+), 10 deletions(-)
+
+diff --git a/roofit/roofitcore/inc/RooCollectionProxy.h b/roofit/roofitcore/inc/RooCollectionProxy.h
+index 5b3f32dc17c..7ce3711bf88 100644
+--- a/roofit/roofitcore/inc/RooCollectionProxy.h
++++ b/roofit/roofitcore/inc/RooCollectionProxy.h
+@@ -32,6 +32,7 @@ the serverRedirect changes.
+ 
+ #include <RooAbsArg.h>
+ #include <RooAbsProxy.h>
++#include <RooArgList.h>
+ #include <RooArgSet.h>
+ #include <RooMsgService.h>
+ 
+@@ -365,11 +366,37 @@ void RooCollectionProxy<RooCollection_t>::print(std::ostream &os, bool addConten
+    }
+ }
+ 
+-using RooSetProxy = RooCollectionProxy<RooArgSet>;
+-// Instantiated in RooAbsProxy.cxx, so client code doesn't emit its own copy. Not in dictionaries: they
+-// specialize the ClassDef members, which can't follow this declaration.
+-#ifndef G__DICTIONARY
+-extern template class RooCollectionProxy<RooArgSet>;
++/// \cond ROOFIT_INTERNAL
++
++// Both proxies are instantiated in RooAbsProxy.cxx, so that no other translation unit emits its own copy. The
++// dictionary specializes the ClassDef members, which is only valid if they are declared as specialized before the
++// explicit instantiation declaration. MSVC doesn't need the declarations, and without /permissive- it takes the
++// one for fgIsA as a definition.
++// clang-format off
++#ifdef _MSC_VER
++#define ROOFIT_DECLARE_FGISA(Collection_t)
++#else
++#define ROOFIT_DECLARE_FGISA(Collection_t) template <> atomic_TClass_ptr RooCollectionProxy<Collection_t>::fgIsA;
+ #endif
++#define ROOFIT_EXTERN_COLLECTION_PROXY(Collection_t)                         \
++   ROOFIT_DECLARE_FGISA(Collection_t)                                        \
++   template <> int RooCollectionProxy<Collection_t>::ImplFileLine();         \
++   template <> const char *RooCollectionProxy<Collection_t>::ImplFileName(); \
++   template <> const char *RooCollectionProxy<Collection_t>::Class_Name();   \
++   template <> TClass *RooCollectionProxy<Collection_t>::Dictionary();       \
++   template <> TClass *RooCollectionProxy<Collection_t>::Class();            \
++   template <> void RooCollectionProxy<Collection_t>::Streamer(TBuffer &);   \
++   extern template class RooCollectionProxy<Collection_t>
++// clang-format on
++
++ROOFIT_EXTERN_COLLECTION_PROXY(RooArgSet);
++ROOFIT_EXTERN_COLLECTION_PROXY(RooArgList);
++
++#undef ROOFIT_EXTERN_COLLECTION_PROXY
++#undef ROOFIT_DECLARE_FGISA
++
++/// \endcond
++
++using RooSetProxy = RooCollectionProxy<RooArgSet>;
+ 
+ #endif
+diff --git a/roofit/roofitcore/inc/RooListProxy.h b/roofit/roofitcore/inc/RooListProxy.h
+index bb58449b303..97e56a808ca 100644
+--- a/roofit/roofitcore/inc/RooListProxy.h
++++ b/roofit/roofitcore/inc/RooListProxy.h
+@@ -5,10 +5,5 @@
+ #include <RooCollectionProxy.h>
+ 
+ using RooListProxy = RooCollectionProxy<RooArgList>;
+-// Instantiated in RooAbsProxy.cxx, so client code doesn't emit its own copy. Not in dictionaries: they
+-// specialize the ClassDef members, which can't follow this declaration.
+-#ifndef G__DICTIONARY
+-extern template class RooCollectionProxy<RooArgList>;
+-#endif
+ 
+ #endif
+diff --git a/roofit/roofitcore/test/testRooCollectionProxy.cxx b/roofit/roofitcore/test/testRooCollectionProxy.cxx
+index 41948a8c89a..b9f091fbefc 100644
+--- a/roofit/roofitcore/test/testRooCollectionProxy.cxx
++++ b/roofit/roofitcore/test/testRooCollectionProxy.cxx
+@@ -7,6 +7,7 @@
+ #include <RooRealVar.h>
+ 
+ #include <TFile.h>
++#include <TInterpreter.h>
+ 
+ #include <gtest/gtest.h>
+ 
+@@ -38,3 +39,14 @@ TEST(RooCollectionProxy, BackwardsCompatibilityv626)
+    EXPECT_TRUE(w->var("var2"));
+    EXPECT_TRUE(w->var("var3"));
+ }
++
++// The proxies are instantiated only in RooFitCore, so interpreted code relies on the library to export also their
++// inline members. With -fvisibility-inlines-hidden, it didn't (GitHub issue #24720).
++TEST(RooCollectionProxy, InlineMembersInInterpreter)
++{
++   TInterpreter::EErrorCode err = TInterpreter::kNoError;
++   const bool isA = gInterpreter->ProcessLine(
++      "RooListProxy{}.IsA() == RooListProxy::Class() && RooSetProxy{}.IsA() == RooSetProxy::Class();", &err);
++   EXPECT_EQ(err, TInterpreter::kNoError);
++   EXPECT_TRUE(isA);
++}
+-- 
+2.55.0
+
