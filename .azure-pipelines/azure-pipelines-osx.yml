@@ -11,7 +11,7 @@ jobs:
       osx_64_python3.11.____cpythonroot_cxx_std20:
         CONFIG: osx_64_python3.11.____cpythonroot_cxx_std20
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -22,7 +22,7 @@ jobs:
       osx_64_python3.11.____cpythonroot_cxx_std23:
         CONFIG: osx_64_python3.11.____cpythonroot_cxx_std23
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -33,7 +33,7 @@ jobs:
       osx_64_python3.12.____cpythonroot_cxx_std20:
         CONFIG: osx_64_python3.12.____cpythonroot_cxx_std20
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -44,7 +44,7 @@ jobs:
       osx_64_python3.12.____cpythonroot_cxx_std23:
         CONFIG: osx_64_python3.12.____cpythonroot_cxx_std23
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -55,7 +55,7 @@ jobs:
       osx_64_python3.13.____cp313root_cxx_std20:
         CONFIG: osx_64_python3.13.____cp313root_cxx_std20
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -66,7 +66,7 @@ jobs:
       osx_64_python3.13.____cp313root_cxx_std23:
         CONFIG: osx_64_python3.13.____cp313root_cxx_std23
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -77,7 +77,7 @@ jobs:
       osx_64_python3.14.____cp314root_cxx_std20:
         CONFIG: osx_64_python3.14.____cp314root_cxx_std20
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -88,7 +88,7 @@ jobs:
       osx_64_python3.14.____cp314root_cxx_std23:
         CONFIG: osx_64_python3.14.____cp314root_cxx_std23
         UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
+        build_workspace_dir: /opt/conda-bld
         free_disk_space: max
         pagefile_size: 0
         resize_partitions: false
@@ -96,94 +96,6 @@ jobs:
         tools_install_dir: ~/miniforge3
         vm_image: macOS-15
         CONFIG_SHORT: osx_64_python3.14.____cp314root_cxx_std23
-      osx_arm64_python3.11.____cpythonroot_cxx_std20:
-        CONFIG: osx_arm64_python3.11.____cpythonroot_cxx_std20
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.11.____cpythonroot_cxx_std20
-      osx_arm64_python3.11.____cpythonroot_cxx_std23:
-        CONFIG: osx_arm64_python3.11.____cpythonroot_cxx_std23
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.11.____cpythonroot_cxx_std23
-      osx_arm64_python3.12.____cpythonroot_cxx_std20:
-        CONFIG: osx_arm64_python3.12.____cpythonroot_cxx_std20
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.12.____cpythonroot_cxx_std20
-      osx_arm64_python3.12.____cpythonroot_cxx_std23:
-        CONFIG: osx_arm64_python3.12.____cpythonroot_cxx_std23
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.12.____cpythonroot_cxx_std23
-      osx_arm64_python3.13.____cp313root_cxx_std20:
-        CONFIG: osx_arm64_python3.13.____cp313root_cxx_std20
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.13.____cp313root_cxx_std20
-      osx_arm64_python3.13.____cp313root_cxx_std23:
-        CONFIG: osx_arm64_python3.13.____cp313root_cxx_std23
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.13.____cp313root_cxx_std23
-      osx_arm64_python3.14.____cp314root_cxx_std20:
-        CONFIG: osx_arm64_python3.14.____cp314root_cxx_std20
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.14.____cp314root_cxx_std20
-      osx_arm64_python3.14.____cp314root_cxx_std23:
-        CONFIG: osx_arm64_python3.14.____cp314root_cxx_std23
-        UPLOAD_PACKAGES: 'True'
-        build_workspace_dir: ~/miniforge3/conda-bld
-        free_disk_space: max
-        pagefile_size: 0
-        resize_partitions: false
-        store_build_artifacts: true
-        tools_install_dir: ~/miniforge3
-        vm_image: macOS-15-arm64
-        CONFIG_SHORT: osx_arm64_python3.14.____cp314root_cxx_std23
   timeoutInMinutes: 360
   variables:
   - group: anaconda-org
